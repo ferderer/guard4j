@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Guard4j — error handling and observability for Java</title>
+  <meta name="description" content="Type-safe error enums, one error response for every exception, and business events that become Micrometer metrics and structured logs. A small core plus a Spring Boot starter.">
+  <link rel="canonical" href="https://guard4j.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://guard4j.dev/">
+  <meta property="og:site_name" content="Guard4j">
+  <meta property="og:title" content="Guard4j — error handling and observability for Java">
+  <meta property="og:description" content="Type-safe error enums, one error response for every exception, and business events that become Micrometer metrics and structured logs.">
+  <meta property="og:locale" content="en_US">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/_/fonts/lora-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header>
+    <nav>
+      <a href="/">guard4j</a>
+      <a href="https://github.com/ferderer/guard4j#readme">Documentation</a>
+      <a href="https://github.com/ferderer/guard4j/blob/main/docs/ADRs.md">Decisions</a>
+      <a href="https://github.com/ferderer/guard4j/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/ferderer/guard4j">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <g4j-hero>
+      <h1>Guard4j</h1>
+      <p>Events describe what happens in your domain, not how you measure it.</p>
+    </g4j-hero>
+
+    <p>Production-grade error handling and observability for Java applications: a small framework-agnostic core
+      without runtime dependencies, plus a Spring Boot starter.</p>
+
+    <section>
+      <h2>Errors</h2>
+      <p>Errors are type-safe enums that implement only the dimensions they need: the HTTP status, a category that
+        decides whether a retry makes sense, and a severity for the log level. Context goes into the exception:</p>
+      <pre><code>throw new Guard4jException(CoreError.BUSINESS_RULE_VIOLATION)
+    .with("rule", "DAILY_TRANSFER_LIMIT")
+    .with("limit", 10000)
+    .with("attempted", 15000);</code></pre>
+      <p>Every exception gets the same response body, whether a controller throws it or it reaches the servlet
+        error page. Each handled error is one log line and one counter.</p>
+      <pre><code>{
+  "timestamp": 1794154387276,
+  "status": 404,
+  "error": {
+    "name": "RESOURCE_NOT_FOUND",
+    "code": "resource-not-found",
+    "message": "Resource not found",
+    "category": "BUSINESS",
+    "httpStatus": 404,
+    "retryable": false,
+    "severity": "INFO"
+  },
+  "data": { "resource": "test-item", "id": "123" },
+  "fields": null
+}</code></pre>
+    </section>
+
+    <section>
+      <h2>Events</h2>
+      <p>Business events are plain records, emitted through a class-specific emitter. One call writes a structured
+        log line and, with Micrometer, counts the event:</p>
+      <pre><code>public record PaymentProcessedEvent(
+        String paymentId, BigDecimal amount)
+        implements ObservableEvent {}
+
+private static final Emitter events =
+        Guard4j.getEmitter(PaymentService.class);
+
+events.info(new PaymentProcessedEvent(payment.id(), payment.amount()));</code></pre>
+    </section>
+
+    <section>
+      <h2>Principle</h2>
+      <p>Something is finished when nothing more can be left out. Every module, dependency, property and meter needs
+        a reason today, and every decision an application can rely on is written down as an
+        <a href="https://github.com/ferderer/guard4j/blob/main/docs/ADRs.md">architecture decision record</a>.</p>
+    </section>
+
+    <section>
+      <h2>Start</h2>
+      <p>The <a href="https://github.com/ferderer/guard4j#readme">README</a> shows how to add the starter and define
+        your errors. What reaches logs and metrics is described in
+        <a href="https://github.com/ferderer/guard4j/blob/main/guard4j-spring/OBSERVABILITY.md">Observability</a>.</p>
+    </section>
+  </main>
+
+  <footer>
+    <nav>
+      <span>© Vadim Ferderer · Apache License 2.0</span>
+      <a href="https://ferderer.de/impressum">Impressum</a>
+      <a href="https://ferderer.de/datenschutz">Datenschutz</a>
+    </nav>
+  </footer>
+</body>
+</html>

@@ -44,6 +44,7 @@ mvn verify -Dspring-boot.version=4.2.0 # against a newer Spring Boot than the ba
 | `guard4j-spring/src/main/java/dev/guard4j/spring/` | `api/` (SPI interfaces), `error/` (defaults, handler, `/error` controller, `SpringError`), `autoconfigure/`, `observability/` |
 | `docs/ADRs.md`, `docs/adr/` | index of the ADRs by level; MADR decisions, each with a `## Validation` section against the code |
 | `docs/guide/error-definition.md` | guide for defining error enums and events (German) |
+| `public/` | the website guard4j.dev, static; the VPS serves it from the latest release tag |
 | `.claude/commands/` | `/review-arch`, `/review-contracts`, `/review-runtime`, `/rebase-main` |
 
 ## Current state
