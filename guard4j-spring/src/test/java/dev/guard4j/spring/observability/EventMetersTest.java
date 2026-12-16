@@ -1,0 +1,197 @@
+package dev.guard4j.spring.observability;
+
+import dev.guard4j.Measured;
+import dev.guard4j.MetricTag;
+import dev.guard4j.ObservableEvent;
+import dev.guard4j.error.Severity;
+import io.micrometer.core.instrument.Meter;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.junit.jupiter.api.Test;
+
+import java.time.Duration;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** Meters of their own for events with {@code @MetricTag} and {@code @Measured} components (ADR-016). */
+class EventMetersTest {
+
+    enum Section { BLOG, PROJECTS }
+
+    record PageServed(@MetricTag Section section, @MetricTag boolean bot, @Measured Duration duration,
+                      String path) implements ObservableEvent {}
+
+    record Upload(@MetricTag Boolean resized, @Measured long sizeBytes, @Measured Integer pages) implements ObservableEvent {}
+
+    record Signup(@MetricTag Section viaSection, String email) implements ObservableEvent {}
+
+    record Unannotated(String path) implements ObservableEvent {}
+
+    record OpenTag(@MetricTag String path) implements ObservableEvent {}
+
+    record Muted(@MetricTag Section section) implements ObservableEvent {
+        @Override
+        public int metric() {
+            return 0;
+        }
+    }
+
+    /** Named like the shared counter: its own meter must not become {@code app.events}. */
+    record Events(@MetricTag boolean flag) implements ObservableEvent {}
+
+    /** {@code app.event.upload.size.bytes}, the meter of {@link Upload#sizeBytes()}. */
+    record UploadSize(@Measured long bytes) implements ObservableEvent {}
+
+    record Shadowing(@MetricTag boolean level) implements ObservableEvent {}
+
+    record TwiceTheKey(@MetricTag boolean fooBar, @MetricTag boolean foo_bar) implements ObservableEvent {}
+
+    record TwiceTheName(@Measured long fooBar, @Measured long foo_bar) implements ObservableEvent {}
+
+    record Timed(@Measured Duration duration, @Measured double amount) implements ObservableEvent {}
+
+    record Access(String eventType, @Measured long size) implements ObservableEvent {}
+
+    private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+    private final MicrometerEventMetrics metrics = new MicrometerEventMetrics(registry, "app");
+
+    @Test
+    void aDurationBecomesATimerTaggedWithTheMetricTagsAndTheLevel() {
+        metrics.record(new PageServed(Section.BLOG, false, Duration.ofMillis(40), "/blog/a"), Severity.INFO);
+        metrics.record(new PageServed(Section.BLOG, false, Duration.ofMillis(60), "/blog/b"), Severity.INFO);
+
+        var timer = registry.get("app.event.page.served.duration")
+            .tag("section", "blog").tag("bot", "false").tag("level", "info").timer();
+        assertThat(timer.count()).isEqualTo(2);
+        assertThat(timer.totalTime(TimeUnit.MILLISECONDS)).isEqualTo(100);
+        assertThat(timer.getId().getTags()).extracting(t -> t.getKey())
+            .containsExactlyInAnyOrder("section", "bot", "level");
+    }
+
+    @Test
+    void withMeasurementsThereIsNoExtraCounterButTheSharedCounterStays() {
+        metrics.record(new PageServed(Section.BLOG, true, Duration.ofMillis(5), "/blog/a"), Severity.INFO);
+
+        assertThat(registry.find("app.event.page.served").meters()).isEmpty();
+        assertThat(registry.get("app.events").tag("event_type", "page-served").counter().count()).isEqualTo(1);
+    }
+
+    @Test
+    void numbersBecomeDistributionSummariesNamedInDotCase() {
+        metrics.record(new Upload(true, 2048, 3), Severity.INFO);
+
+        assertThat(registry.get("app.event.upload.size.bytes").tag("resized", "true").summary().totalAmount())
+            .isEqualTo(2048);
+        assertThat(registry.get("app.event.upload.pages").summary().totalAmount()).isEqualTo(3);
+    }
+
+    @Test
+    void aNullMeasurementRecordsNothingAndANullTagIsNone() {
+        metrics.record(new Upload(null, 10, null), Severity.INFO);
+
+        assertThat(registry.find("app.event.upload.pages").meters()).isEmpty();
+        assertThat(registry.get("app.event.upload.size.bytes").tag("resized", "none").summary().count()).isEqualTo(1);
+    }
+
+    @Test
+    void tagsWithoutMeasurementsMakeACounterWithSnakeCaseKeys() {
+        metrics.record(new Signup(Section.PROJECTS, "a@example.com"), Severity.WARN);
+
+        assertThat(registry.get("app.event.signup").tag("via_section", "projects").tag("level", "warn").counter().count())
+            .isEqualTo(1);
+        assertThat(registry.getMeters()).flatExtracting(m -> m.getId().getTags())
+            .noneMatch(t -> t.getValue().contains("example.com"));
+    }
+
+    @Test
+    void anEventWithoutAnnotationsOnlyIncrementsTheSharedCounter() {
+        metrics.record(new Unannotated("/x"), Severity.INFO);
+
+        assertThat(registry.getMeters()).extracting(m -> m.getId().getName()).containsExactly("app.events");
+    }
+
+    @Test
+    void anOpenTagTypeGetsNoMetersOfItsOwn() {
+        metrics.record(new OpenTag("/x"), Severity.INFO);
+
+        assertThat(registry.getMeters()).extracting(m -> m.getId().getName()).containsExactly("app.events");
+    }
+
+    @Test
+    void metricZeroProducesNoMeterAtAll() {
+        metrics.record(new Muted(Section.BLOG), Severity.INFO);
+
+        assertThat(registry.getMeters()).isEmpty();
+    }
+
+    @Test
+    void allSeriesOfAnOwnMeterHaveTheSameTagKeys() {
+        metrics.record(new PageServed(Section.BLOG, false, Duration.ofMillis(1), "/a"), Severity.INFO);
+        metrics.record(new PageServed(Section.PROJECTS, true, Duration.ofMillis(1), "/b"), Severity.WARN);
+
+        assertThat(registry.find("app.event.page.served.duration").meters())
+            .hasSize(2)
+            .extracting(Meter::getId)
+            .extracting(id -> id.getTags().stream().map(t -> t.getKey()).sorted().toList())
+            .containsOnly(java.util.List.of("bot", "level", "section"));
+    }
+
+    @Test
+    void ownMetersLiveInTheirOwnNamespaceAndLeaveTheSharedCounterAlone() {
+        metrics.record(new Events(true), Severity.INFO);
+
+        assertThat(registry.get("app.events").counter().getId().getTags()).extracting(t -> t.getKey())
+            .containsExactlyInAnyOrder("event_type", "level");
+        assertThat(registry.get("app.event.events").tag("flag", "true").counter().count()).isEqualTo(1);
+    }
+
+    @Test
+    void aMeterNameBelongsToTheFirstEventClassThatUsesIt() {
+        metrics.record(new Upload(true, 100, 1), Severity.INFO);
+        metrics.record(new UploadSize(7), Severity.INFO);
+        metrics.record(new Upload(true, 100, 1), Severity.INFO);
+
+        var summary = registry.get("app.event.upload.size.bytes").summary();
+        assertThat(summary.count()).isEqualTo(2);
+        assertThat(summary.totalAmount()).isEqualTo(200);
+        assertThat(registry.get("app.events").tag("event_type", "upload-size").counter().count()).isEqualTo(1);
+    }
+
+    @Test
+    void levelIsReservedForTheSeverity() {
+        metrics.record(new Shadowing(true), Severity.WARN);
+
+        assertThat(registry.getMeters()).extracting(m -> m.getId().getName()).containsExactly("app.events");
+        assertThat(registry.get("app.events").counter().getId().getTag("level")).isEqualTo("warn");
+    }
+
+    @Test
+    void keysAndNamesThatAreEqualAfterNormalisationAreInvalid() {
+        metrics.record(new TwiceTheKey(true, false), Severity.INFO);
+        metrics.record(new TwiceTheName(1, 2), Severity.INFO);
+
+        assertThat(registry.getMeters()).extracting(m -> m.getId().getName()).containsOnly("app.events");
+    }
+
+    @Test
+    void negativeAndNonFiniteMeasurementsAreNotRecorded() {
+        metrics.record(new Timed(Duration.ofMillis(-5), -5), Severity.INFO);
+        metrics.record(new Timed(Duration.ofMillis(5), Double.NaN), Severity.INFO);
+        metrics.record(new Timed(Duration.ofMillis(5), Double.POSITIVE_INFINITY), Severity.INFO);
+        metrics.record(new Timed(Duration.ofMillis(5), 3), Severity.INFO);
+
+        assertThat(registry.get("app.event.timed.duration").timer().count()).isEqualTo(3);
+        var amount = registry.get("app.event.timed.amount").summary();
+        assertThat(amount.count()).isEqualTo(1);
+        assertThat(amount.totalAmount()).isEqualTo(3);
+    }
+
+    @Test
+    void eventDataCannotChangeTheType() {
+        metrics.record(new Access("read", 10), Severity.INFO);
+        metrics.record(new Access("write", 20), Severity.INFO);
+
+        assertThat(registry.get("app.events").tag("event_type", "access").counter().count()).isEqualTo(2);
+        assertThat(registry.get("app.event.access.size").summary().totalAmount()).isEqualTo(30);
+    }
+}

@@ -20,6 +20,7 @@
 
     <modules>
         <module>guard4j-api</module>
+        <module>guard4j-spring</module>
     </modules>
 
     <build>
