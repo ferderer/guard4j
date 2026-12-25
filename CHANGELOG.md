@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 1.0.0 (2026-12-25)
 
 First release for Maven Central: `dev.guard4j:guard4j-api`, `dev.guard4j:guard4j-spring-boot-starter` and `dev.guard4j:guard4j-archunit`.
 
