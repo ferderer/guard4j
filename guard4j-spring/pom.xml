@@ -103,6 +103,14 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- Tells an expired JWT from an invalid one (ADR-011); only JwtExpiry references it -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-jose</artifactId>
+            <scope>provided</scope>
+            <optional>true</optional>
+        </dependency>
+
         <!-- ─── Logging ──────────────────────────────────────────────────── -->
         <dependency>
             <groupId>org.slf4j</groupId>
@@ -153,7 +161,7 @@
         </dependency>
 
         <!--
-            Spring Security modules whose exceptions SpringError maps by class name (ADR-011).
+            Spring Security modules whose exceptions SpringErrorResolver maps by class name (ADR-011).
             Test scope only: SpringErrorSecurityMappingTest checks that every mapped name exists.
         -->
         <dependency>
@@ -173,11 +181,6 @@
         </dependency>
         <dependency>
             <groupId>org.springframework.security</groupId>
-            <artifactId>spring-security-oauth2-jose</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-acl</artifactId>
             <scope>test</scope>
         </dependency>
@@ -187,7 +190,7 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- JPA classes that SpringError maps by name; test scope only -->
+        <!-- JPA classes that SpringErrorResolver maps by name; test scope only -->
         <dependency>
             <groupId>jakarta.persistence</groupId>
             <artifactId>jakarta.persistence-api</artifactId>

@@ -4,7 +4,7 @@ import java.util.Map;
 
 /**
  * Supplies the context of the current execution (trace, user, correlation ID, …) that an adapter
- * adds to event logs. Implementations must be cheap and must not throw if there is no context.
+ * puts into the MDC. The API defines the SPI, the adapters supply the context (ADR-015). Implementations must be cheap and must not throw if there is no context.
  */
 @FunctionalInterface
 public interface ContextExtractor {

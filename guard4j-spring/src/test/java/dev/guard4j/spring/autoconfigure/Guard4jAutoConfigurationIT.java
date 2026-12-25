@@ -1,10 +1,10 @@
 package dev.guard4j.spring.autoconfigure;
 
 import dev.guard4j.observability.ContextExtractor;
-import dev.guard4j.spring.error.Guard4jAccessDeniedHandler;
-import dev.guard4j.spring.error.Guard4jExceptionHandler;
-import dev.guard4j.spring.observability.SecurityContextUserIdSource;
-import dev.guard4j.spring.observability.UserIdSource;
+import dev.guard4j.spring.internal.error.Guard4jAccessDeniedHandler;
+import dev.guard4j.spring.internal.error.Guard4jExceptionHandler;
+import dev.guard4j.spring.internal.observability.SecurityContextUserIdSource;
+import dev.guard4j.spring.api.UserIdSource;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
@@ -68,15 +68,15 @@ class Guard4jAutoConfigurationIT {
     @Test
     void shouldHandleConstraintViolationsOnlyWithBeanValidation() {
         contextRunner.run(context -> {
-            assertThat(context).hasSingleBean(dev.guard4j.spring.error.Guard4jConstraintViolationHandler.class);
-            assertThat(context.getBean(dev.guard4j.spring.error.Guard4jConstraintViolationHandler.class).getOrder())
+            assertThat(context).hasSingleBean(dev.guard4j.spring.internal.error.Guard4jConstraintViolationHandler.class);
+            assertThat(context.getBean(dev.guard4j.spring.internal.error.Guard4jConstraintViolationHandler.class).getOrder())
                 .isLessThan(context.getBean(Guard4jExceptionHandler.class).getOrder());
         });
         contextRunner
             .withClassLoader(new FilteredClassLoader("jakarta.validation"))
             .run(context -> {
                 assertThat(context).hasNotFailed();
-                assertThat(context).doesNotHaveBean(dev.guard4j.spring.error.Guard4jConstraintViolationHandler.class);
+                assertThat(context).doesNotHaveBean(dev.guard4j.spring.internal.error.Guard4jConstraintViolationHandler.class);
                 assertThat(context).hasSingleBean(Guard4jExceptionHandler.class);
             });
     }
@@ -121,10 +121,9 @@ class Guard4jAutoConfigurationIT {
             .run(context -> {
                 Guard4jProperties properties = context.getBean(Guard4jProperties.class);
                 assertThat(properties.enabled()).isTrue();
-                assertThat(properties.getWebOrDefault().enabled()).isTrue();
-                assertThat(properties.getWebOrDefault().handleSpringExceptions()).isTrue();
+                assertThat(properties.web().enabled()).isTrue();
+                assertThat(properties.web().handleSpringExceptions()).isTrue();
                 assertThat(properties.includeStackTrace()).isFalse();
-                assertThat(properties.observability().metricsEnabled()).isTrue();
             });
     }
 
@@ -134,15 +133,15 @@ class Guard4jAutoConfigurationIT {
             .withPropertyValues(
                 "guard4j.include-stack-trace=true",
                 "guard4j.include-debug-info=true",
-                "guard4j.observability.metrics-enabled=false",
+                "guard4j.observability.context.enabled=false",
                 "guard4j.web.handle-spring-exceptions=false"
             )
             .run(context -> {
                 Guard4jProperties properties = context.getBean(Guard4jProperties.class);
                 assertThat(properties.includeStackTrace()).isTrue();
                 assertThat(properties.includeDebugInfo()).isTrue();
-                assertThat(properties.observability().metricsEnabled()).isFalse();
-                assertThat(properties.getWebOrDefault().handleSpringExceptions()).isFalse();
+                assertThat(properties.observability().context().enabled()).isFalse();
+                assertThat(properties.web().handleSpringExceptions()).isFalse();
             });
     }
 }

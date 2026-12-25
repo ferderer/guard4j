@@ -28,7 +28,7 @@ class SpringHttpContractIT {
     void responseStatusExceptionKeepsItsStatus() throws Exception {
         var response = send(port, "GET", "/gone");
         assertThat(response.statusCode()).isEqualTo(410);
-        assertThat(response.body()).contains("\"name\":\"HTTP_410\"");
+        assertThat(response.body()).contains("\"name\":\"RESOURCE_GONE\"");
     }
 
     @Test
@@ -43,6 +43,24 @@ class SpringHttpContractIT {
         var response = send(port, "GET", "/payment-required");
         assertThat(response.statusCode()).isEqualTo(402);
         assertThat(response.body()).contains("\"name\":\"HTTP_402\"");
+    }
+
+    /** An object the application validated itself is not input of the client (ADR-007). */
+    @Test
+    void aViolationWithoutAParameterIsInternalInAController() throws Exception {
+        assertInternalError("/invalid-object");
+    }
+
+    @Test
+    void aViolationWithoutAParameterIsInternalOnTheErrorPage() throws Exception {
+        assertInternalError("/filter/invalid-object");
+    }
+
+    private void assertInternalError(String path) throws Exception {
+        var response = send(port, "GET", path);
+        assertThat(response.statusCode()).isEqualTo(500);
+        assertThat(response.body()).contains("\"name\":\"INTERNAL_ERROR\"").contains("\"fields\":[]")
+            .doesNotContain("title");
     }
 
     @Test

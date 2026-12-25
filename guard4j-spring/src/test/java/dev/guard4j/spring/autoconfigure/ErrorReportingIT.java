@@ -21,8 +21,7 @@ import static dev.guard4j.spring.autoconfigure.WebHandlerTestApp.send;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** One log line with the request context and one count per error, over a real server. */
-@SpringBootTest(classes = WebHandlerTestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "guard4j.observability.metrics-prefix=it")
+@SpringBootTest(classes = WebHandlerTestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ErrorReportingIT {
 
     @Value("${local.server.port}")
@@ -66,10 +65,10 @@ class ErrorReportingIT {
         });
         assertThat(errorsCounted()).isEqualTo(before + 1);
         assertThat(registry.getMeters()).extracting(Meter::getId).extracting(Meter.Id::getName)
-            .doesNotContain("it.events");
+            .doesNotContain("guard4j.events");
     }
 
     private double errorsCounted() {
-        return registry.find("it.http.errors").counters().stream().mapToDouble(c -> c.count()).sum();
+        return registry.find("guard4j.http.errors").counters().stream().mapToDouble(c -> c.count()).sum();
     }
 }

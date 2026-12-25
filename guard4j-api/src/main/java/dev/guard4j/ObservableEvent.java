@@ -1,12 +1,10 @@
 package dev.guard4j;
 
-import java.time.Instant;
-
 /**
  * Base interface for all events that generate observability data.
  *
  * <p>ObservableEvent provides a simplified contract for events in the Emitter pattern.
- * The event class determines its type, while the logging level is determined by 
+ * The event class determines its type, while the logging level is determined by
  * the emitter method used (trace, debug, info, warn, error).
  *
  * <p>Context information (user ID, request details, etc.) is handled by
@@ -32,16 +30,5 @@ public interface ObservableEvent {
      */
     default int metric() {
         return 1;
-    }
-
-    /**
-     * Returns when this event occurred.
-     *
-     * <p>Default implementation returns the current time.
-     *
-     * @return the event timestamp, never null
-     */
-    default Instant timestamp() {
-        return Instant.now();
     }
 }

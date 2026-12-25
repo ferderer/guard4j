@@ -15,5 +15,5 @@ public interface ObservabilityProcessor {
      * @param severity   the level of the emitter method that was called
      * @param loggerName the name of the emitting class
      */
-    void processWithSeverity(ObservableEvent event, Severity severity, String loggerName);
+    void process(ObservableEvent event, Severity severity, String loggerName);
 }

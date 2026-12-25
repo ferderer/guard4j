@@ -19,24 +19,19 @@ public class UserController {
         // Validation example
         if (id <= 0) {
             throw new Guard4jException(CoreError.VALIDATION_FAILED)
-                .with("field", "id")
-                .with("value", id)
-                .with("message", "User ID must be positive");
+                .field("Positive", "id");
         }
 
         // Not found example
         if (id == 999) {
             throw new Guard4jException(CoreError.RESOURCE_NOT_FOUND)
-                .with("resource", "User")
-                .with("id", id);
+                .expose("id", id);
         }
 
         // Business rule example
         if (id == 666) {
             throw new Guard4jException(CoreError.BUSINESS_RULE_VIOLATION)
-                .with("rule", "restricted_user_access")
-                .with("userId", id)
-                .with("message", "Access to user " + id + " is restricted");
+                .expose("id", id);
         }
 
         // Success case
@@ -51,24 +46,19 @@ public class UserController {
 
         // Validation examples
         if (name == null || name.trim().isEmpty()) {
-            throw new Guard4jException(CoreError.REQUIRED_FIELD_MISSING)
-                .with("field", "name")
-                .with("message", "Name is required");
+            throw new Guard4jException(CoreError.VALIDATION_FAILED)
+                .field("NotBlank", "name");
         }
 
         if (email == null || !email.contains("@")) {
-            throw new Guard4jException(CoreError.INVALID_FORMAT)
-                .with("field", "email")
-                .with("value", email)
-                .with("message", "Valid email is required");
+            throw new Guard4jException(CoreError.VALIDATION_FAILED)
+                .field("Email", "email");
         }
 
         // Conflict example
         if ("duplicate@example.com".equals(email)) {
             throw new Guard4jException(CoreError.RESOURCE_ALREADY_EXISTS)
-                .with("resource", "User")
-                .with("conflictField", "email")
-                .with("value", email);
+                .expose("email", email);
         }
 
         // Success case
@@ -81,25 +71,20 @@ public class UserController {
         // Access control example
         if (id == 1) {
             throw new Guard4jException(CoreError.ACCESS_DENIED)
-                .with("resource", "admin user")
-                .with("operation", "modify")
-                .with("userId", id);
+                .expose("id", id);
         }
 
         // Optimistic locking example
         if ("conflict".equals(userData.get("trigger"))) {
             throw new Guard4jException(CoreError.RESOURCE_CONFLICT)
-                .with("resource", "User")
-                .with("id", id)
-                .with("message", "User was modified by another process");
+                .expose("id", id);
         }
 
         // External service example
         if ("service-error".equals(userData.get("trigger"))) {
             throw new Guard4jException(CoreError.EXTERNAL_SERVICE_UNAVAILABLE)
-                .with("service", "user-validation-service")
-                .with("operation", "validateUserData")
-                .with("userId", id);
+                .log("service", "user-validation-service")
+                .expose("id", id);
         }
 
         // Success case
@@ -114,17 +99,13 @@ public class UserController {
         // Operation not allowed example
         if (id == 1) {
             throw new Guard4jException(CoreError.OPERATION_NOT_ALLOWED)
-                .with("resource", "admin user")
-                .with("operation", "delete")
-                .with("userId", id);
+                .expose("id", id);
         }
 
         // Rate limiting example
         if (id == 429) {
             throw new Guard4jException(CoreError.RATE_LIMIT_EXCEEDED)
-                .with("operation", "delete")
-                .with("limit", "10 per minute")
-                .with("message", "Too many delete operations. Please try again later");
+                .expose("limitPerMinute", 10);
         }
 
         // Success case
@@ -151,8 +132,7 @@ public class UserController {
 
             case "timeout":
                 throw new Guard4jException(CoreError.EXTERNAL_SERVICE_TIMEOUT)
-                    .with("operation", "test request")
-                    .with("timeout", "30 seconds");
+                    .log("timeoutSeconds", 30);
 
             default:
                 return ResponseEntity.ok("No error triggered for type: " + errorType);

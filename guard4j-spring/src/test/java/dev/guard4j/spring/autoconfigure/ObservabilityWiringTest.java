@@ -1,11 +1,11 @@
 package dev.guard4j.spring.autoconfigure;
 
-import dev.guard4j.Guard4j;
+import dev.guard4j.emitter.Emitter;
 import dev.guard4j.ObservableEvent;
 import dev.guard4j.observability.ContextExtractor;
 import dev.guard4j.observability.ObservabilityProcessor;
 import dev.guard4j.spring.api.ErrorResolver;
-import dev.guard4j.spring.observability.SpringObservabilityProcessor;
+import dev.guard4j.spring.internal.observability.SpringObservabilityProcessor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -31,12 +31,10 @@ class ObservabilityWiringTest {
     @Test
     void contextPropertiesAreBound() {
         runner.withPropertyValues(
-                "guard4j.observability.context.include-user-id=false",
                 "guard4j.observability.context.custom-fields[0].name=tenant",
                 "guard4j.observability.context.custom-fields[0].source=mdc",
                 "guard4j.observability.context.custom-fields[0].key=tenantKey")
             .run(context -> {
-                MDC.put("userId", "jane");
                 MDC.put("traceId", "t-1");
                 MDC.put("tenantKey", "acme");
                 try {
@@ -98,7 +96,7 @@ class ObservabilityWiringTest {
 
         runner.withBean(ObservabilityProcessor.class, () -> own).run(context -> {
             assertThat(context).doesNotHaveBean(SpringObservabilityProcessor.class);
-            Guard4j.getEmitter(ObservabilityWiringTest.class).info(new Ping());
+            Emitter.of(ObservabilityWiringTest.class).info(new Ping());
             assertThat(received).containsExactly(new Ping());
         });
     }
@@ -106,7 +104,7 @@ class ObservabilityWiringTest {
     @Test
     void closedAndDisabledContextsDropEvents() {
         var received = new ArrayList<ObservableEvent>();
-        var emitter = Guard4j.getEmitter(getClass());
+        var emitter = Emitter.of(getClass());
         var configured = runner.withBean(ObservabilityProcessor.class, () -> (event, level, name) -> received.add(event));
         configured.run(context -> emitter.info(new Ping()));
         emitter.info(new Ping());
@@ -118,7 +116,7 @@ class ObservabilityWiringTest {
     @Test
     void closingTheOwnerDoesNotReactivateAnOlderContext() {
         var received = new ArrayList<String>();
-        var emitter = Guard4j.getEmitter(getClass());
+        var emitter = Emitter.of(getClass());
         runner.withBean(ObservabilityProcessor.class, () -> (event, level, name) -> received.add("A")).run(a -> {
             emitter.info(new Ping());
             runner.withBean(ObservabilityProcessor.class, () -> (event, level, name) -> received.add("B"))
@@ -135,7 +133,7 @@ class ObservabilityWiringTest {
         var configured = runner.withBean(ObservabilityProcessor.class, () -> shared);
         configured.run(a -> configured.run(b -> {
             a.close();
-            Guard4j.getEmitter(getClass()).info(new Ping());
+            Emitter.of(getClass()).info(new Ping());
         }));
         assertThat(received).containsExactly(new Ping());
     }

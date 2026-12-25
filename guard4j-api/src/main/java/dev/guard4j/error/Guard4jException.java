@@ -1,35 +1,46 @@
 package dev.guard4j.error;
 
 import dev.guard4j.Guard4jError;
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 /**
- * Main exception class for Guard4j error handling.
+ * The exception for every Guard4j error. Besides the error it carries context on two separate
+ * channels (ADR-020):
  *
- * <p>Wraps an {@link Guard4jError} with a fluent API for contextual data.
- * Framework-specific exception handlers convert this to appropriate responses.
+ * <ul>
+ *   <li>{@code expose} goes to the client. It takes only types that cannot carry an object graph by
+ *       accident: strings, numbers, booleans, enums, records and collections of these.</li>
+ *   <li>{@code log} goes only into the error's log line.</li>
+ * </ul>
+ *
+ * <p>{@code field} adds a validation error, as for {@code @Valid}.
+ *
+ * <p>Applications may derive exceptions of their own, for example to catch them selectively. The
+ * channels are final: a subclass adds constructors, never another way to the client or the log.
  *
  * <pre>{@code
- * // Simple error
- * throw new Guard4jException(OrderErrors.ORDER_NOT_FOUND);
+ * throw new Guard4jException(OrderError.ORDER_NOT_FOUND)
+ *     .expose("orderId", orderId);
  *
- * // With contextual data
- * throw new Guard4jException(OrderErrors.INSUFFICIENT_FUNDS)
- *     .with("accountId", "ACC-123")
- *     .with("requested", 1000.00)
- *     .with("available", 250.00);
+ * throw new Guard4jException(CoreError.EXTERNAL_SERVICE_ERROR, ex)
+ *     .log("upstreamStatus", response.statusCode());
  *
- * // Wrapping a cause
- * throw new Guard4jException(SystemErrors.DATABASE_ERROR, ex)
- *     .with("query", "findBySlug");
+ * throw new Guard4jException(CoreError.VALIDATION_FAILED)
+ *     .field("NotBlank", "email");
  * }</pre>
  */
 public class Guard4jException extends RuntimeException {
 
     private final Guard4jError error;
-    private final Map<String, Object> data = new HashMap<>();
+    private final Map<String, Object> exposed = new LinkedHashMap<>();
+    private final Map<String, Object> logContext = new LinkedHashMap<>();
+    private final List<FieldError> fields = new ArrayList<>();
 
     /**
      * Create exception with the specified error code.
@@ -43,7 +54,8 @@ public class Guard4jException extends RuntimeException {
     }
 
     /**
-     * Create exception with the specified error code and cause.
+     * Create exception with the specified error code and cause. The cause reaches the log, with its
+     * message and stack trace, but never the client.
      *
      * @param error the error code
      * @param cause the underlying cause
@@ -57,37 +69,124 @@ public class Guard4jException extends RuntimeException {
     /**
      * The error code.
      */
-    public Guard4jError error() {
+    public final Guard4jError error() {
         return error;
     }
 
     /**
-     * Contextual data attached to this exception.
+     * Sends a value to the client.
+     *
+     * @param key the key in the response's {@code data}
+     * @param value the value, null allowed
+     * @return this exception
+     * @throws NullPointerException if key is null
      */
-    public Map<String, Object> data() {
-        return data;
+    public final Guard4jException expose(String key, String value) {
+        return put(exposed, key, value);
+    }
+
+    /** Sends a value to the client, see {@link #expose(String, String)}. */
+    public final Guard4jException expose(String key, Number value) {
+        return put(exposed, key, value);
+    }
+
+    /** Sends a value to the client, see {@link #expose(String, String)}. */
+    public final Guard4jException expose(String key, Boolean value) {
+        return put(exposed, key, value);
+    }
+
+    /** Sends a value to the client, see {@link #expose(String, String)}. */
+    public final Guard4jException expose(String key, Enum<?> value) {
+        return put(exposed, key, value);
     }
 
     /**
-     * Add contextual data. Fluent API.
+     * Sends a record to the client, with all its components. What the record contains is not checked.
      *
-     * @param key the data key
-     * @param value the data value (null allowed)
-     * @return this exception for chaining
+     * @see #expose(String, String)
+     */
+    public final Guard4jException expose(String key, Record value) {
+        return put(exposed, key, value);
+    }
+
+    /**
+     * Sends a collection to the client, as a copy taken now.
+     *
+     * @param key the key in the response's {@code data}
+     * @param values the elements, null allowed
+     * @return this exception
+     * @throws NullPointerException if key is null
+     * @throws IllegalArgumentException if an element is neither a {@code String}, {@code Number},
+     *         {@code Boolean}, {@code Enum} or {@code Record} nor null
+     */
+    public final Guard4jException expose(String key, Collection<?> values) {
+        Objects.requireNonNull(key, "key must not be null");
+        if (values == null) {
+            return put(exposed, key, null);
+        }
+        for (var value : values) {
+            if (!(value == null || value instanceof String || value instanceof Number || value instanceof Boolean
+                    || value instanceof Enum<?> || value instanceof Record)) {
+                throw new IllegalArgumentException("expose(\"" + key + "\"): " + value.getClass().getName()
+                    + " is not allowed; elements must be String, Number, Boolean, Enum or Record");
+            }
+        }
+        return put(exposed, key, Collections.unmodifiableList(new ArrayList<>(values)));
+    }
+
+    /**
+     * Adds a value to the error's log line. It is never sent to the client.
+     *
+     * @param key the key in the log line
+     * @param value the value, null allowed
+     * @return this exception
      * @throws NullPointerException if key is null
      */
-    public Guard4jException with(String key, Object value) {
-        Objects.requireNonNull(key, "data key must not be null");
-        data.put(key, value);
+    public final Guard4jException log(String key, Object value) {
+        return put(logContext, key, value);
+    }
+
+    /**
+     * Adds a validation error to the response's {@code fields}.
+     *
+     * @param code the simple name of the constraint, e.g. {@code NotBlank}
+     * @param path the field or parameter; empty for a constraint on the whole object
+     * @return this exception
+     * @throws NullPointerException if code or path is null
+     */
+    public final Guard4jException field(String code, String path) {
+        fields.add(new FieldError(
+            Objects.requireNonNull(code, "code must not be null"),
+            Objects.requireNonNull(path, "path must not be null")));
         return this;
     }
 
+    /** What goes to the client, in the order of the calls. Unmodifiable. */
+    public final Map<String, Object> exposed() {
+        return Collections.unmodifiableMap(exposed);
+    }
+
+    /** What goes into the log line only, in the order of the calls. Unmodifiable. */
+    public final Map<String, Object> logContext() {
+        return Collections.unmodifiableMap(logContext);
+    }
+
+    /** The validation errors, in the order of the calls. Unmodifiable. */
+    public final List<FieldError> fields() {
+        return Collections.unmodifiableList(fields);
+    }
+
+    private Guard4jException put(Map<String, Object> target, String key, Object value) {
+        target.put(Objects.requireNonNull(key, "key must not be null"), value);
+        return this;
+    }
+
+    /**
+     * Class, error name and message only. Whatever prints the exception, also outside Guard4j, prints
+     * this; the context belongs to the error's log line alone.
+     */
     @Override
-    public String toString() {
-        return "Guard4jException{" +
-                "error=" + error.name() +
-                ", message='" + getMessage() + '\'' +
-                (data.isEmpty() ? "" : ", data=" + data) +
-                '}';
+    public final String toString() {
+        return getClass().getSimpleName() + "{error=" + error.name() + ", message='" + getMessage() + "'}";
     }
 }

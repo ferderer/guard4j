@@ -18,7 +18,7 @@ import java.io.Serializable;
  * <h2>Usage</h2>
  * <pre>{@code
  * // Non-web error (CLI, batch, messaging)
- * public enum ProcessingErrors implements Guard4jError, Categorizable {
+ * public enum ProcessingError implements Guard4jError, Categorizable {
  *     IMPORT_FAILED("CSV import failed", Category.SYSTEM);
  *     // ...
  * }

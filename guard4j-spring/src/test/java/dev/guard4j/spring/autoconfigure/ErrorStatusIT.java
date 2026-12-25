@@ -28,6 +28,6 @@ class ErrorStatusIT {
     void unmappedStatusKeepsItsValue() throws Exception {
         var response = send(port, "GET", "/status/418");
         assertThat(response.statusCode()).isEqualTo(418);
-        assertThat(response.body()).contains("\"name\":\"HTTP_418\"").contains("\"httpStatus\":418");
+        assertThat(response.body()).contains("\"name\":\"HTTP_418\"").contains("\"status\":418");
     }
 }

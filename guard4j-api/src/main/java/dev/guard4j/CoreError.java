@@ -17,18 +17,14 @@ import dev.guard4j.error.WebError;
  */
 public enum CoreError implements WebError, Categorizable, Severable {
 
-    // Validation Errors (400 Bad Request; 422 for a failed validation)
+    // Validation (422)
     VALIDATION_FAILED(HttpStatus.UNPROCESSABLE_ENTITY, "Validation failed", Severity.WARN, Category.VALIDATION),
-    REQUIRED_FIELD_MISSING(HttpStatus.BAD_REQUEST, "Required field is missing", Severity.WARN, Category.VALIDATION),
-    INVALID_FORMAT(HttpStatus.BAD_REQUEST, "Invalid format", Severity.WARN, Category.VALIDATION),
-    INVALID_VALUE(HttpStatus.BAD_REQUEST, "Invalid value", Severity.WARN, Category.VALIDATION),
 
     // Authentication & Authorization (401/403)
     AUTHENTICATION_REQUIRED(HttpStatus.UNAUTHORIZED, "Authentication required", Severity.WARN, Category.SECURITY),
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Invalid credentials", Severity.WARN, Category.SECURITY),
     TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "Authentication token has expired", Severity.INFO, Category.SECURITY),
     ACCESS_DENIED(HttpStatus.FORBIDDEN, "Access denied", Severity.WARN, Category.SECURITY),
-    INSUFFICIENT_PERMISSIONS(HttpStatus.FORBIDDEN, "Insufficient permissions", Severity.WARN, Category.SECURITY),
 
     // Resource Management (404/409/410)
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "Resource not found", Severity.INFO, Category.BUSINESS),
@@ -44,9 +40,8 @@ public enum CoreError implements WebError, Categorizable, Severable {
     RATE_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "Rate limit exceeded", Severity.WARN, Category.SYSTEM),
     QUOTA_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "Quota exceeded", Severity.WARN, Category.BUSINESS),
 
-    // System Errors (500)
+    // System Errors (500/503)
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error", Severity.ERROR, Category.INTERNAL),
-    DATABASE_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Database error", Severity.ERROR, Category.SYSTEM),
     DATABASE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Database unavailable", Severity.ERROR, Category.SYSTEM),
     CONFIGURATION_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Configuration error", Severity.ERROR, Category.INTERNAL),
 

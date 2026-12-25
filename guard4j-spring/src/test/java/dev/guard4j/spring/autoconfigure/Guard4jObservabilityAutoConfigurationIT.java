@@ -1,9 +1,9 @@
 package dev.guard4j.spring.autoconfigure;
 
 import dev.guard4j.observability.ContextExtractor;
-import dev.guard4j.spring.observability.EventMetrics;
-import dev.guard4j.spring.observability.SpringObservabilityProcessor;
-import dev.guard4j.spring.observability.UserIdSource;
+import dev.guard4j.spring.api.EventMetrics;
+import dev.guard4j.spring.internal.observability.SpringObservabilityProcessor;
+import dev.guard4j.spring.api.UserIdSource;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -55,57 +55,6 @@ class Guard4jObservabilityAutoConfigurationIT {
                 assertThat(context).doesNotHaveBean(EventMetrics.class);
                 assertThat(context).doesNotHaveBean(UserIdSource.class);
                 assertThat(context).hasSingleBean(MeterRegistry.class);
-            });
-    }
-
-    @Test
-    void shouldRespectObservabilityConfiguration() {
-        contextRunner
-            .withUserConfiguration(MeterRegistryConfiguration.class)
-            .withPropertyValues(
-                "guard4j.observability.metrics-enabled=false",
-                "guard4j.observability.logging-enabled=true",
-                "guard4j.observability.include-mdc=false",
-                "guard4j.observability.metrics-prefix=custom"
-            )
-            .run(context -> {
-                assertThat(context).hasSingleBean(SpringObservabilityProcessor.class);
-                Guard4jProperties properties = context.getBean(Guard4jProperties.class);
-                assertThat(properties.observability().metricsEnabled()).isFalse();
-                assertThat(properties.observability().loggingEnabled()).isTrue();
-                assertThat(properties.observability().includeMdc()).isFalse();
-                assertThat(properties.observability().metricsPrefix()).isEqualTo("custom");
-            });
-    }
-
-    @Test
-    void shouldUseDefaultObservabilityConfiguration() {
-        contextRunner
-            .withUserConfiguration(MeterRegistryConfiguration.class)
-            .run(context -> {
-                assertThat(context).hasSingleBean(SpringObservabilityProcessor.class);
-                Guard4jProperties properties = context.getBean(Guard4jProperties.class);
-                assertThat(properties.observability().metricsEnabled()).isTrue();
-                assertThat(properties.observability().loggingEnabled()).isTrue();
-                assertThat(properties.observability().includeMdc()).isTrue();
-                // metrics prefix is null by default, resolved at runtime to application name
-                assertThat(properties.observability().metricsPrefix()).isNull();
-            });
-    }
-
-    @Test
-    void shouldUseApplicationNameAsDefaultMetricsPrefix() {
-        contextRunner
-            .withUserConfiguration(MeterRegistryConfiguration.class)
-            .withPropertyValues("spring.application.name=my-test-app")
-            .run(context -> {
-                assertThat(context).hasSingleBean(SpringObservabilityProcessor.class);
-                Guard4jProperties properties = context.getBean(Guard4jProperties.class);
-                // Properties should still be null, but the processor should use application name
-                assertThat(properties.observability().metricsPrefix()).isNull();
-
-                // We can't easily test the effective prefix without making the processor expose it,
-                // but the unit tests cover this behavior
             });
     }
 

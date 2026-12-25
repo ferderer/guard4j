@@ -40,3 +40,5 @@ Thumbs.db
 .claude_docs/
 /finstream/
 .claude/settings.local.json
+.github/skills/
+.sonar/

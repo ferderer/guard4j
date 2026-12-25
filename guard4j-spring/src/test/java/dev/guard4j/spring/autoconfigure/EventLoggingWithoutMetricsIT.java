@@ -6,9 +6,8 @@ import ch.qos.logback.core.read.ListAppender;
 import dev.guard4j.ObservableEvent;
 import dev.guard4j.error.Severity;
 import dev.guard4j.spring.api.ErrorMetrics;
-import dev.guard4j.spring.error.MicrometerErrorMetrics;
-import dev.guard4j.spring.observability.EventMetrics;
-import dev.guard4j.spring.observability.SpringObservabilityProcessor;
+import dev.guard4j.spring.api.EventMetrics;
+import dev.guard4j.spring.internal.observability.SpringObservabilityProcessor;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
@@ -34,7 +33,7 @@ class EventLoggingWithoutMetricsIT {
         contextRunner.run(context -> {
             assertThat(context).doesNotHaveBean(MeterRegistry.class);
             assertThat(context).doesNotHaveBean(EventMetrics.class);
-            assertThat(context.getBean(ErrorMetrics.class)).isNotInstanceOf(MicrometerErrorMetrics.class);
+            assertThat(context).doesNotHaveBean(ErrorMetrics.class);
             assertLogged(context.getBean(SpringObservabilityProcessor.class));
         });
     }
@@ -56,7 +55,7 @@ class EventLoggingWithoutMetricsIT {
         appender.start();
         logger.addAppender(appender);
         try {
-            processor.processWithSeverity(new OrderPlaced(), Severity.INFO, "com.example.Shop");
+            processor.process(new OrderPlaced(), Severity.INFO, "com.example.Shop");
         } finally {
             logger.detachAppender(appender);
         }

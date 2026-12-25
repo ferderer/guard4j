@@ -1,27 +1,27 @@
 package dev.guard4j.spring.autoconfigure;
 
-import jakarta.servlet.DispatcherType;
-import org.springframework.boot.web.servlet.FilterRegistrationBean;
-import org.springframework.core.Ordered;
-import dev.guard4j.spring.observability.ContextMdcFilter;
 import dev.guard4j.emitter.Emitter;
 import dev.guard4j.observability.ContextExtractor;
 import dev.guard4j.observability.ObservabilityProcessor;
-import dev.guard4j.spring.observability.EventMetrics;
-import dev.guard4j.spring.observability.MicrometerEventMetrics;
-import dev.guard4j.spring.observability.SecurityContextUserIdSource;
-import dev.guard4j.spring.observability.SpringContextExtractor;
-import dev.guard4j.spring.observability.SpringObservabilityProcessor;
-import dev.guard4j.spring.observability.UserIdSource;
+import dev.guard4j.spring.api.EventMetrics;
+import dev.guard4j.spring.api.UserIdSource;
+import dev.guard4j.spring.internal.observability.ContextMdcFilter;
+import dev.guard4j.spring.internal.observability.MicrometerEventMetrics;
+import dev.guard4j.spring.internal.observability.SecurityContextUserIdSource;
+import dev.guard4j.spring.internal.observability.SpringContextExtractor;
+import dev.guard4j.spring.internal.observability.SpringObservabilityProcessor;
+import jakarta.servlet.DispatcherType;
+import java.util.Map;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.*;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.env.Environment;
+import org.springframework.core.Ordered;
 
 /**
  * Main auto-configuration for Guard4j Spring Boot integration.
@@ -62,29 +62,37 @@ public class Guard4jAutoConfiguration {
         }
 
         /**
-         * The default processor: logging needs only SLF4J. Metrics come from an {@link EventMetrics}
-         * bean, which exists only with Micrometer and a {@code MeterRegistry}. An application's own
-         * {@link ObservabilityProcessor} bean replaces it.
+         * The default processor: logging needs only SLF4J. Metrics come from the {@link EventMetrics}
+         * bean, if there is one. An application's own {@link ObservabilityProcessor} bean replaces it.
          */
         @Bean
         @ConditionalOnMissingBean(ObservabilityProcessor.class)
         SpringObservabilityProcessor springObservabilityProcessor(
-                Guard4jProperties properties,
-                Environment environment,
                 ObjectProvider<EventMetrics> eventMetrics,
                 ObjectProvider<ContextExtractor> contextExtractor) {
 
-            var appName = environment.getProperty("spring.application.name", "guard4j");
-            var processor = new SpringObservabilityProcessor(properties, appName,
-                eventMetrics.getIfAvailable(() -> EventMetrics.NONE));
-            contextExtractor.ifAvailable(processor::setContextExtractor);
-            return processor;
+            return new SpringObservabilityProcessor(
+                eventMetrics.getIfAvailable(() -> EventMetrics.NONE),
+                contextExtractor.getIfAvailable(() -> Map::of));
         }
 
         /** Connects the emitters to the processor bean, whichever it is. */
         @Bean
         DisposableBean guard4jEmitterRegistration(ObservabilityProcessor processor) {
             return Emitter.register(processor)::close;
+        }
+
+        /** Only loaded with Micrometer on the classpath. */
+        @Configuration(proxyBeanMethods = false)
+        @ConditionalOnClass(name = "io.micrometer.core.instrument.MeterRegistry")
+        @ConditionalOnBean(type = "io.micrometer.core.instrument.MeterRegistry")
+        static class EventMetricsConfiguration {
+
+            @Bean
+            @ConditionalOnMissingBean(EventMetrics.class)
+            EventMetrics micrometerEventMetrics(io.micrometer.core.instrument.MeterRegistry registry) {
+                return new MicrometerEventMetrics(registry);
+            }
         }
 
         /** Only loaded with Spring Security on the classpath (ADR-010). */
@@ -130,21 +138,6 @@ public class Guard4jAutoConfiguration {
                 registration.setOrder(order);
                 registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ASYNC, DispatcherType.ERROR);
                 return registration;
-            }
-        }
-
-        @Configuration(proxyBeanMethods = false)
-        @ConditionalOnClass(name = "io.micrometer.core.instrument.MeterRegistry")
-        static class MicrometerEventMetricsConfiguration {
-
-            @Bean
-            @ConditionalOnBean(type = "io.micrometer.core.instrument.MeterRegistry")
-            @ConditionalOnMissingBean(EventMetrics.class)
-            @ConditionalOnProperty(name = "guard4j.observability.metrics-enabled", havingValue = "true", matchIfMissing = true)
-            EventMetrics micrometerEventMetrics(io.micrometer.core.instrument.MeterRegistry registry,
-                                                Guard4jProperties properties, Environment environment) {
-                var appName = environment.getProperty("spring.application.name", "guard4j");
-                return new MicrometerEventMetrics(registry, properties.effectiveMetricsPrefix(appName));
             }
         }
     }

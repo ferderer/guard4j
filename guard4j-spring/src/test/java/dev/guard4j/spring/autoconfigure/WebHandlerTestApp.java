@@ -55,6 +55,17 @@ class WebHandlerTestApp {
             throw new PaymentRequiredException();
         }
 
+        @GetMapping("/invalid-object")
+        String invalidObject() {
+            throw invalid();
+        }
+
+        @GetMapping("/page")
+        String page(@org.springframework.web.bind.annotation.RequestParam
+                    @jakarta.validation.constraints.Min(1) int page) {
+            return "page";
+        }
+
         @GetMapping("/unhandled")
         String unhandled() {
             throw new UnsupportedOperationException("nobody handles this");
@@ -63,6 +74,16 @@ class WebHandlerTestApp {
 
     @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.PAYMENT_REQUIRED)
     static class PaymentRequiredException extends RuntimeException {}
+
+    record Article(@jakarta.validation.constraints.NotBlank String title) {}
+
+    /** What an application throws that validates an object itself. */
+    static jakarta.validation.ConstraintViolationException invalid() {
+        try (var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            return new jakarta.validation.ConstraintViolationException(
+                factory.getValidator().validate(new Article("")));
+        }
+    }
 
     /** Answers /status/{code} with sendError(code) and no exception, like a rate-limit filter. */
     static class StatusFilter extends org.springframework.web.filter.OncePerRequestFilter {
@@ -75,6 +96,9 @@ class WebHandlerTestApp {
             if (path.startsWith("/status/")) {
                 response.sendError(Integer.parseInt(path.substring("/status/".length())));
                 return;
+            }
+            if (path.equals("/filter/invalid-object")) {
+                throw invalid();
             }
             chain.doFilter(request, response);
         }

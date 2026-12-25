@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * <p>Usage example:
  * <pre>{@code
  * public class PaymentService {
- *     private static final Emitter events = Guard4j.getEmitter(PaymentService.class);
+ *     private static final Emitter events = Emitter.of(PaymentService.class);
  *
  *     public void processPayment(Payment payment) {
  *         events.info(new PaymentProcessedEvent(payment.getId(), payment.getAmount()));
@@ -42,6 +42,10 @@ public final class Emitter {
         loggerName = type.getName();
     }
 
+    /**
+     * The emitter of a class; events are logged to the logger of that class. Without a registered
+     * processor, events are dropped.
+     */
     public static Emitter of(Class<?> type) {
         return EMITTERS.get(type);
     }
@@ -57,7 +61,7 @@ public final class Emitter {
     }
 
     private void emit(ObservableEvent event, Severity level) {
-        ACTIVE.get().processor().processWithSeverity(Objects.requireNonNull(event), level, loggerName);
+        ACTIVE.get().processor().process(Objects.requireNonNull(event), level, loggerName);
     }
 
     /**

@@ -9,7 +9,7 @@ import dev.guard4j.Guard4jError;
  * Non-web applications (CLI, batch, messaging) use {@link Guard4jError} directly.
  *
  * <pre>{@code
- * public enum ApiErrors implements WebError, Categorizable, Severable {
+ * public enum ApiError implements WebError, Categorizable, Severable {
  *     COURSE_NOT_FOUND(HttpStatus.NOT_FOUND, "Course not found",
  *                      Severity.INFO, Category.BUSINESS);
  *     // ...

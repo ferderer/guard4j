@@ -4,7 +4,7 @@ import dev.guard4j.ObservableEvent;
 import dev.guard4j.error.Severity;
 import dev.guard4j.spring.api.ErrorMetrics;
 import dev.guard4j.spring.error.SpringError;
-import dev.guard4j.spring.observability.SpringObservabilityProcessor;
+import dev.guard4j.spring.internal.observability.SpringObservabilityProcessor;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The two default meter sources of a handled error, {@link ErrorMetrics} and the event processor,
- * use the same prefix and distinct meter names.
+ * have distinct names under {@code guard4j.}.
  */
 class MetricNamesIT {
 
@@ -31,18 +31,18 @@ class MetricNamesIT {
         .withUserConfiguration(MeterRegistryConfiguration.class);
 
     @Test
-    void errorCounterAndEventMetersShareThePrefixAndHaveDistinctNames() {
+    void theApplicationNameIsNotPartOfTheMeterNames() {
         contextRunner
-            .withPropertyValues("spring.application.name=user-service", "guard4j.observability.metrics-prefix=custom")
+            .withPropertyValues("spring.application.name=user-service")
             .run(context -> {
                 context.getBean(ErrorMetrics.class).record(SpringError.ENDPOINT_NOT_FOUND);
                 context.getBean(SpringObservabilityProcessor.class)
-                    .processWithSeverity(new TestEvent(), Severity.ERROR, "test");
+                    .process(new TestEvent(), Severity.ERROR, "test");
 
                 var registry = context.getBean(MeterRegistry.class);
-                assertThat(registry.find("custom.http.errors").counter()).isNotNull();
-                assertThat(registry.find("custom.errors").meter()).as("no timer since review 2").isNull();
-                assertThat(registry.find("custom.events").counter()).isNotNull();
+                assertThat(registry.find("guard4j.http.errors").counter()).isNotNull();
+                assertThat(registry.find("guard4j.errors").meter()).as("no timer since review 2").isNull();
+                assertThat(registry.find("guard4j.events").counter()).isNotNull();
 
                 var typesByName = registry.getMeters().stream().collect(Collectors.groupingBy(
                     m -> m.getId().getName(),
