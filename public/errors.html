@@ -71,7 +71,9 @@ implements Guard4jError, Categorizable, Severable</code></pre>
         <tr><td>Category</td><td>see <a href="#categories">categories</a></td></tr>
       </tbody>
     </table>
-    <pre><code>public enum OrderError implements WebError, Categorizable, Severable {
+    <p>An application bundles the dimensions it uses in one interface of its own, and its enums implement that:</p>
+    <pre><code>public interface ShopError extends WebError, Categorizable, Severable {}</code></pre>
+    <pre><code>public enum OrderError implements ShopError {
 
     ORDER_NOT_FOUND(HttpStatus.NOT_FOUND,
         "Order not found", Severity.INFO, Category.BUSINESS),
@@ -132,15 +134,40 @@ implements Guard4jError, Categorizable, Severable</code></pre>
       <a href="/configuration#general"><code>guard4j.level-overrides</code></a>.</p>
 
     <h2 id="throwing">Throwing</h2>
-    <pre><code>throw new Guard4jException(OrderError.ORDER_NOT_FOUND);
+    <p>An application defines one subclass of <code>Guard4jException</code>, such as <code>AppException</code>, with
+      exactly four constructors: its error interface and <code>CoreError</code>, each with and without a cause. The
+      channels are final and stay the same. Every error of the application is thrown as this subclass; further
+      subclasses exist only where code catches them by type.</p>
+    <pre><code>public class AppException extends Guard4jException {
 
-throw new Guard4jException(OrderError.ORDER_NOT_FOUND)
+    public AppException(ShopError error) {
+        super(error);
+    }
+
+    public AppException(ShopError error, Throwable cause) {
+        super(error, cause);
+    }
+
+    public AppException(CoreError error) {
+        super(error);
+    }
+
+    public AppException(CoreError error, Throwable cause) {
+        super(error, cause);
+    }
+}</code></pre>
+    <p>This way the application throws only its own errors and the technical ones from <code>CoreError</code>: an incomplete error, which without <code>WebError</code> would silently be a 500 without <code>data</code> and <code>fields</code>, and <code>SpringError</code>, which only the library detects, do not compile. An engine or a library that needs no technical errors from <code>CoreError</code> leaves out
+      those two constructors: <code>NegotexException(NegotexError)</code> and
+      <code>NegotexException(NegotexError, Throwable)</code>.</p>
+    <pre><code>throw new AppException(OrderError.ORDER_NOT_FOUND);
+
+throw new AppException(OrderError.ORDER_NOT_FOUND)
     .expose("orderId", orderId);
 
-throw new Guard4jException(CoreError.DATABASE_UNAVAILABLE, ex)
+throw new AppException(CoreError.DATABASE_UNAVAILABLE, ex)
     .log("query", "findBySlug");
 
-throw new Guard4jException(CoreError.VALIDATION_FAILED)
+throw new AppException(CoreError.VALIDATION_FAILED)
     .field("NotBlank", "email");</code></pre>
     <p>Context has two channels, and every call decides which one:</p>
     <ul>
@@ -150,20 +177,29 @@ throw new Guard4jException(CoreError.VALIDATION_FAILED)
       <li><code>log(key, value)</code> goes only into the <a href="/observability#logging">error's log line</a>.</li>
       <li><code>field(code, path)</code> adds to <code>fields</code>, as a failed <code>@Valid</code> does.</li>
     </ul>
-    <p>Code that validates an object itself, for example the claims of a token, turns the violations into fields
-      with the same paths Guard4j uses:</p>
-    <pre><code>var violations = validator.validate(claims);
-if (!violations.isEmpty()) {
-    var error = new Guard4jException(CoreError.VALIDATION_FAILED);
-    FieldErrors.of(violations).forEach(field -&gt; error.field(field.code(), field.path()));
-    throw error;
-}</code></pre>
-    <p>An application can derive an exception of its own from <code>Guard4jException</code>, for example to catch it by
-      type. A subclass adds constructors; the channels are the same.</p>
     <p role="note">Exception messages, request paths, configuration and the statuses of other systems never go to
       <code>expose</code>: they belong in <code>log</code>, or nowhere.</p>
     <p>Context goes into the exception, not into the message. A <code>Guard4jException</code> keeps its error
       whatever its cause is, and its <code>toString()</code> shows only error and message.</p>
+
+    <h3 id="cause">The cause</h3>
+    <p>Pass a cause when its stack trace helps the diagnosis. When an error of the category <code>SYSTEM</code>,
+      <code>INTERNAL</code> or <code>EXTERNAL</code>, or one without a category, is logged at <code>ERROR</code>, the
+      stack trace appears with every message of the chain, and <code>guard4j.level-overrides</code> can raise such an
+      error to <code>ERROR</code> without a change in the code.</p>
+    <p role="note">If a message of the cause can contain confidential data, such as answers or input of an AI, parsed
+      content of users or decrypted values, throw without the cause.</p>
+
+    <h3 id="validating">Validating yourself</h3>
+    <p>Code that validates an object itself, for example the claims of a token, turns the violations into fields with
+      <code>FieldErrors</code> from <code>dev.guard4j.spring.api</code>, not with a conversion of its own: it writes the
+      paths of container elements, such as <code>urls[0]</code>, as Guard4j does for <code>@Valid</code>.</p>
+    <pre><code>var violations = validator.validate(claims);
+if (!violations.isEmpty()) {
+    var error = new AppException(CoreError.VALIDATION_FAILED);
+    FieldErrors.of(violations).forEach(field -&gt; error.field(field.code(), field.path()));
+    throw error;
+}</code></pre>
 
     <h3 id="rules">Rules for your application</h3>
     <p>What belongs in which channel is written as <a

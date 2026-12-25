@@ -21,17 +21,28 @@ import java.util.Objects;
  *
  * <p>{@code field} adds a validation error, as for {@code @Valid}.
  *
- * <p>Applications may derive exceptions of their own, for example to catch them selectively. The
- * channels are final: a subclass adds constructors, never another way to the client or the log.
+ * <p>An application defines one subclass, such as {@code AppException}, with exactly four
+ * constructors: the interface that bundles the dimensions of its errors and {@link dev.guard4j.CoreError},
+ * each with and without a cause (ADR-004). It throws only this subclass. The channels are final and stay
+ * the same. Further subclasses exist only where code catches them by type.
  *
  * <pre>{@code
- * throw new Guard4jException(OrderError.ORDER_NOT_FOUND)
+ * public interface ShopError extends WebError, Categorizable, Severable {}
+ *
+ * public class AppException extends Guard4jException {
+ *     public AppException(ShopError error) { super(error); }
+ *     public AppException(ShopError error, Throwable cause) { super(error, cause); }
+ *     public AppException(CoreError error) { super(error); }
+ *     public AppException(CoreError error, Throwable cause) { super(error, cause); }
+ * }
+ *
+ * throw new AppException(OrderError.ORDER_NOT_FOUND)
  *     .expose("orderId", orderId);
  *
- * throw new Guard4jException(CoreError.EXTERNAL_SERVICE_ERROR, ex)
+ * throw new AppException(CoreError.EXTERNAL_SERVICE_ERROR, ex)
  *     .log("upstreamStatus", response.statusCode());
  *
- * throw new Guard4jException(CoreError.VALIDATION_FAILED)
+ * throw new AppException(CoreError.VALIDATION_FAILED)
  *     .field("NotBlank", "email");
  * }</pre>
  */

@@ -64,8 +64,10 @@
       <code>guard4j.web.enabled</code>, otherwise only the servlet container's error page is left.</p>
 
     <h2 id="example">Five-minute example</h2>
-    <p>An error is an enum constant. It implements the dimensions it needs:</p>
-    <pre><code>public enum OrderError implements WebError, Categorizable, Severable {
+    <p>An error is an enum constant. The application bundles the dimensions it needs in one interface, and its
+      enums implement it:</p>
+    <pre><code>public interface ShopError extends WebError, Categorizable, Severable {}</code></pre>
+    <pre><code>public enum OrderError implements ShopError {
 
     ORDER_NOT_FOUND(HttpStatus.NOT_FOUND,
         "Order not found", Severity.INFO, Category.BUSINESS),
@@ -91,8 +93,10 @@
     @Override public Severity severity() { return severity; }
     @Override public Category category() { return category; }
 }</code></pre>
-    <p>Throw it with the context the client needs, and what only operations need:</p>
-    <pre><code>throw new Guard4jException(OrderError.ORDER_NOT_FOUND)
+    <p>The application throws it through its own subclass of <code>Guard4jException</code>,
+      <a href="/errors#throwing"><code>AppException</code></a>, with the context the client needs and what only
+      operations need:</p>
+    <pre><code>throw new AppException(OrderError.ORDER_NOT_FOUND)
     .expose("orderId", orderId)
     .log("warehouse", warehouseId);</code></pre>
     <p>The client gets the error with what it can act on:</p>

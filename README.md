@@ -13,6 +13,21 @@ Error handling and observability for Java applications: a small framework-agnost
 </dependency>
 ```
 
+An application bundles the dimensions of its errors in one interface and defines one subclass of `Guard4jException` with exactly four constructors: that interface and `CoreError`, each with and without a cause. The channels are final and stay the same. Further subclasses only where code catches them by type. This way the application throws only its own errors and the technical ones from `CoreError`: an incomplete error, which without `WebError` would silently be a 500 without `data` and `fields`, and `SpringError`, which only the library detects, do not compile ([guard4j.dev/errors](https://guard4j.dev/errors#throwing)).
+
+```java
+public interface ShopError extends WebError, Categorizable, Severable {}
+
+public class AppException extends Guard4jException {
+    public AppException(ShopError error) { super(error); }
+    public AppException(ShopError error, Throwable cause) { super(error, cause); }
+    public AppException(CoreError error) { super(error); }
+    public AppException(CoreError error, Throwable cause) { super(error, cause); }
+}
+
+throw new AppException(OrderError.ORDER_NOT_FOUND).expose("orderId", orderId);
+```
+
 All meters are named `guard4j.*`. The service they come from is a tag, set once for every meter of the application:
 
 ```properties

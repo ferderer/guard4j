@@ -15,7 +15,7 @@ import java.util.Set;
  * <pre>{@code
  * var violations = validator.validate(claims);
  * if (!violations.isEmpty()) {
- *     var error = new Guard4jException(CoreError.VALIDATION_FAILED);
+ *     var error = new AppException(CoreError.VALIDATION_FAILED);
  *     FieldErrors.of(violations).forEach(field -> error.field(field.code(), field.path()));
  *     throw error;
  * }
