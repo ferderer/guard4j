@@ -25,7 +25,7 @@ An event is a record that implements `ObservableEvent`:
 record OrderPlaced(String orderId, BigDecimal amount) implements ObservableEvent {}
 ```
 
-The processor derives the type from the class name in kebab-case (`order-placed`). Use a separate record per type. `metric()` is the amount added to the event counter (default 1, 0 for no meter), and `timestamp()` defaults to the current time. The severity comes from the emitter call (ADR-012).
+The processor derives the type from the class name in kebab-case (`order-placed`). Use a separate record per type. `metric()` is the amount added to the event counter (default 1, 0 for no meter). Time and level come from the log line. The severity comes from the emitter call (ADR-012).
 
 Rationale: the record components are the single definition of an event. They become the fields of the log line and, when annotated, of the metrics (ADR-016).
 
@@ -38,5 +38,5 @@ Rationale: the record components are the single definition of an event. They bec
 ## Validation
 
 * Classification: **implemented**
-* Date: 2026-12-13
-* Evidence: `guard4j-api/src/main/java/dev/guard4j/ObservableEvent.java`; tests `SpringObservabilityProcessorTest.shouldLogTheFieldsOfARecordEvent`, `SpringObservabilityProcessorTest.shouldRegisterNoMeterForMetricZeroOrNegative`, `EmitterPatternExampleIT`.
+* Date: 2026-12-24
+* Evidence: `guard4j-api/src/main/java/dev/guard4j/ObservableEvent.java`; tests `SpringObservabilityProcessorTest.shouldLogTheFieldsOfARecordEvent`, `SpringObservabilityProcessorTest.shouldUseEventMetricValue`, `SpringObservabilityProcessorTest.shouldRegisterNoMeterForMetricZeroOrNegative`.

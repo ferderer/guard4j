@@ -8,7 +8,7 @@ origin: joint
 
 ## Context and Problem Statement
 
-Every event increments the shared counter `<prefix>.events`. Some events should also be measured (latency per page type) or split by a field. Making every field a tag would turn IDs and paths into labels, and the number of series would have no bound.
+Every event increments the shared counter `guard4j.events`. Some events should also be measured (latency per page type) or split by a field. Making every field a tag would turn IDs and paths into labels, and the number of series would have no bound.
 
 ## Considered Options
 
@@ -19,12 +19,12 @@ Every event increments the shared counter `<prefix>.events`. Some events should 
 
 ## Decision Outcome
 
-Without annotations, an event is logged with all fields and counted in the shared counter. Two annotations give it meters of its own under `<prefix>.event.<event type>`:
+Without annotations, an event is logged with all fields and counted in the shared counter. Two annotations give it meters of its own under `guard4j.event.<event type>`:
 
 * **`@MetricTag`** makes a component a tag. Only enums and booleans are allowed, so the set of values is known at compile time.
 * **`@Measured`** records a component: a `Duration` as a timer, a number as a distribution summary.
 
-Unmarked components stay in the log only. A mistake, such as a tag of an open type or two meters with the same exported name, costs the event its own meters and logs a warning. It never prevents logging or the shared counter. The rules are in [OBSERVABILITY.md](../../guard4j-spring/OBSERVABILITY.md).
+Unmarked components stay in the log only. A mistake, such as a tag of an open type or with a reserved name, or a meter name that another event class already uses with other tags, costs the event its own meters and logs a warning. It never prevents logging or the shared counter. The reserved tag names are `level`, `le` and `quantile`: a fixed list of the library, the same for every registry, not a copy of an exporter's rules. A tag `le` or `quantile` can make a whole Prometheus scrape fail, so one event would cost the application all its metrics. How a registry exports a name is not checked otherwise. The rules are on [guard4j.dev](https://guard4j.dev/observability#own-meters).
 
 **Analytics is out of scope.** Counts per entity, such as views per article, need durable storage and belong in the application's own store.
 
@@ -41,6 +41,6 @@ also have finite value sets. Use separate records for different types.
 ## Validation
 
 * Classification: **implemented**
-* Date: 2026-12-13
-* `SpringObservabilityProcessor` derives types from classes; `MicrometerEventMetrics` keys claims by class alone. `EventMetersTest.eventDataCannotChangeTheType` checks both shared and dedicated meters; `PrometheusExportTest` checks separate read and write records.
+* Date: 2026-12-24
+* `SpringObservabilityProcessor` derives types from classes; `MicrometerEventMetrics` refuses a name with other tag keys (`EventMetersTest.twoClassesWithTheSameNameAndOtherTagKeysFailOnceAndNameBoth`). `EventMetersTest.eventDataCannotChangeTheType` checks both shared and dedicated meters; `EventMetersTest.reservedTagNamesFailOnceAndNameClassAndComponent` and `EventMetersTest.levelIsReservedForTheSeverity` check the reserved names; `PrometheusExportTest` checks separate read and write records.
 * Evidence: `MetricTag` and `Measured` in `guard4j-api/src/main/java/dev/guard4j/`; `EventMeters` and `MicrometerEventMetrics` in the starter; tests `EventMetersTest`, `PrometheusExportTest` (against the real exporter), `SpringObservabilityProcessorTest.shouldLogTheEventWhenMetricsFail`.

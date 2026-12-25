@@ -18,7 +18,7 @@ Log lines need the context of the request: trace ID, user ID, correlation ID. Wh
 
 ## Decision Outcome
 
-`guard4j-api` knows no context. The Spring starter reads it through a `ContextExtractor` and puts it into the MDC as `traceId`, `userId` and `correlationId`, for the whole request. So every log line carries it, not only those of Guard4j. Further values are configured with `guard4j.observability.context.custom-fields`.
+The API defines the SPI for the context, the adapters supply it: `ContextExtractor` in `guard4j-api` names no framework, so the adapters for other frameworks implement the same interface. The Spring starter puts the context into the MDC as `traceId`, `userId` and `correlationId`, for the whole request. So every log line carries it, not only those of Guard4j. Further values are configured with `guard4j.observability.context.custom-fields`.
 
 * A value that is already in the MDC is never overwritten, so the trace of Micrometer Tracing stays.
 * `userId` never comes from a request header by default: the client could claim to be anyone.
@@ -31,5 +31,5 @@ Log lines need the context of the request: trace ID, user ID, correlation ID. Wh
 ## Validation
 
 * Classification: **implemented**
-* Date: 2026-12-13
+* Date: 2026-12-24
 * Evidence: `ContextExtractor` in `guard4j-api/src/main/java/dev/guard4j/observability/` is an interface only; `SpringContextExtractor` and `ContextMdcFilter` in the starter; tests `ContextMdcFilterTest.valuesAlreadyInTheMdcStay`, `ContextMdcFilterTest.theClientCannotNameTheUser`.

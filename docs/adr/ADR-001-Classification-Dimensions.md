@@ -20,7 +20,7 @@ Not every error needs every classification: a batch job has no HTTP status, an i
 
 The core interface `Guard4jError` has only `name()`, `message()` and the derived `code()`. Each dimension is an interface of its own in `dev.guard4j.error`:
 
-* `WebError` extends `Guard4jError` with `httpStatus()`, using the framework-agnostic `HttpStatus`.
+* `WebError` extends `Guard4jError` with `httpStatus()`, using the framework-agnostic record `HttpStatus(int value)`. It is not an enum, because `/error` passes on any status (ADR-007).
 * `Categorizable` has `category()`; `isRetryable()` is derived from the category (ADR-002).
 * `Severable` has `severity()`, from `TRACE` to `FATAL`, for logging and alerting.
 
@@ -36,5 +36,5 @@ Rationale: the dimensions combine freely, no field stays empty, and applications
 ## Validation
 
 * Classification: **implemented**
-* Date: 2026-12-13
+* Date: 2026-12-24
 * Evidence: `Guard4jError`; `WebError`, `Categorizable`, `Severable` in `guard4j-api/src/main/java/dev/guard4j/error/`; `Guard4jErrorHandling.processException`; tests `LevelCategoryErrorLoggerTest.logsErrorThatIsNotSeverable`, `Guard4jExceptionHandlerIT.shouldFallBackTo500ForErrorWithoutHttpMapping`.

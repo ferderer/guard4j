@@ -22,7 +22,7 @@ Business events should be emitted as easily as log lines are written, and be con
 A class gets its emitter as it gets its logger:
 
 ```java
-private static final Emitter events = Guard4j.getEmitter(OrderService.class);
+private static final Emitter events = Emitter.of(OrderService.class);
 
 events.info(new OrderPlaced(orderId, amount));
 ```
@@ -42,6 +42,6 @@ never resume; without an owner, emission is a no-op. Disabled contexts do not re
 ## Validation
 
 * Classification: **implemented**
-* Date: 2026-12-13
+* Date: 2026-12-24
 * `ObservabilityWiringTest` checks both context close orders and emission after shutdown.
-* Evidence: `Guard4j.getEmitter` delegates to the final `Emitter.of(Class)`; `Emitter.register` returns the adapter's ownership token. `SpringObservabilityProcessor` logs to the logger of the emitting class; test `EmitterPatternExampleIT`.
+* Evidence: `Emitter.of(Class)` is the only way to get the final `Emitter`; `Emitter.register` returns the adapter's ownership token. `SpringObservabilityProcessor` logs to the logger of the emitting class; tests `ObservabilityWiringTest.anApplicationsOwnProcessorReceivesTheEvents`, `SpringObservabilityProcessorTest.shouldLogTheFieldsOfARecordEvent`.

@@ -28,5 +28,5 @@ A `Duration` is logged in milliseconds with the unit, at most three decimals and
 ## Validation
 
 * Classification: **implemented**
-* Date: 2026-12-13
-* Evidence: `EventFields.millis` in `guard4j-spring/src/main/java/dev/guard4j/spring/observability/EventFields.java`; tests `SpringObservabilityProcessorTest.shouldLogDurationsInMilliseconds`, `SpringObservabilityProcessorTest.shouldFormatDurationsInMillisecondsWithAtMostThreeDecimals`.
+* Date: 2026-12-24
+* Evidence: `EventFields.millis` in `guard4j-spring/src/main/java/dev/guard4j/spring/internal/observability/EventFields.java`; tests `SpringObservabilityProcessorTest.shouldLogDurationsInMilliseconds`, `SpringObservabilityProcessorTest.shouldFormatDurationsInMillisecondsWithAtMostThreeDecimals`.

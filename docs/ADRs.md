@@ -13,6 +13,7 @@ The decisions behind Guard4j that matter to its users. Each ADR states the decis
 | [ADR-003](adr/ADR-003-Plain-String-Messages.md) | Error messages are plain strings, not translated | Accepted | Implemented |
 | [ADR-004](adr/ADR-004-Domain-and-Technical-Errors.md) | Domain errors per bounded context, technical errors platform-wide | Accepted | Implemented |
 | [ADR-005](adr/ADR-005-Error-Catalogues.md) | CoreError and SpringError are split by meaning | Accepted | Implemented |
+| [ADR-020](adr/ADR-020-Client-Data-and-Log-Context.md) | Client data and log context are separate channels | Accepted | Implemented |
 
 ## Level 2 — Error handling in Spring Boot
 
@@ -20,8 +21,8 @@ The decisions behind Guard4j that matter to its users. Each ADR states the decis
 |---|---|---|---|
 | [ADR-006](adr/ADR-006-Enabled-by-Default.md) | Active by default, controlled by `guard4j.enabled` | Accepted | Implemented |
 | [ADR-007](adr/ADR-007-One-Error-Path.md) | One error path: exception handler and `/error` controller | Accepted | Implemented |
-| [ADR-008](adr/ADR-008-Error-Response.md) | Error response: the error as an object with all dimensions | Accepted | Implemented |
-| [ADR-009](adr/ADR-009-Replaceable-Beans.md) | Resolver, serializer, logger and metrics are replaceable beans | Accepted | Implemented |
+| [ADR-008](adr/ADR-008-Error-Response.md) | Error response: the error as an object with what a client acts on | Accepted | Implemented |
+| [ADR-009](adr/ADR-009-Replaceable-Beans.md) | Resolver, logger and metrics are replaceable beans | Accepted | Implemented |
 | [ADR-010](adr/ADR-010-Spring-Security-Optional.md) | Spring Security is optional | Accepted | Implemented |
 | [ADR-011](adr/ADR-011-Spring-Security-Exceptions.md) | Spring Security exceptions map to grouped errors | Accepted | Implemented |
 
@@ -41,6 +42,7 @@ The decisions behind Guard4j that matter to its users. Each ADR states the decis
 | [ADR-016](adr/ADR-016-Event-Metrics.md) | Event metrics are opt-in per record component | Accepted | Implemented |
 | [ADR-017](adr/ADR-017-Durations-in-Milliseconds.md) | Durations are logged in milliseconds | Accepted | Implemented |
 | [ADR-018](adr/ADR-018-No-Backend-Export.md) | No direct export to metric and log backends | Accepted | Implemented |
+| [ADR-021](adr/ADR-021-Application-Tag.md) | The application is a tag, not part of the meter name | Accepted | Implemented |
 
 ## Level 5 — Project
 
