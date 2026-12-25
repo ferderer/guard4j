@@ -5,26 +5,26 @@ import dev.guard4j.CoreError;
 import dev.guard4j.error.WebError;
 import dev.guard4j.spring.api.ErrorResolver;
 import org.springframework.core.annotation.AnnotatedElementUtils;
-import org.springframework.util.ClassUtils;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
 /**
- * Default {@link ErrorResolver}: the explicit {@link SpringError} mapping first; otherwise the
- * status Spring gives the exception ({@link ErrorResponse}, e.g. {@code ResponseStatusException}, or {@link ResponseStatus @ResponseStatus}) through
- * {@link #forStatus(int)};
- * otherwise {@link CoreError#INTERNAL_ERROR}.
+ * Default {@link ErrorResolver}: failed input validation and the explicit mapping by class name first;
+ * otherwise the status Spring gives the exception ({@link ErrorResponse}, e.g.
+ * {@code ResponseStatusException}, or {@link ResponseStatus @ResponseStatus}) through
+ * {@link #forStatus(int)}; otherwise {@link CoreError#INTERNAL_ERROR}.
  */
 public class SpringErrorResolver implements ErrorResolver {
 
-    /** Bean Validation is optional; only {@link ConstraintViolations} references it. */
-    private static final boolean BEAN_VALIDATION = ClassUtils.isPresent(
-        "jakarta.validation.ConstraintViolationException", SpringErrorResolver.class.getClassLoader());
-
     @Override
     public WebError resolve(Throwable ex) {
-        if (BEAN_VALIDATION && ConstraintViolations.isViolation(ex)) {
+        if (ValidationErrors.isConstraintViolation(ex)) {
             return ConstraintViolations.isInput(ex) ? CoreError.VALIDATION_FAILED : CoreError.INTERNAL_ERROR;
+        }
+        // Spring's own status is 400 for parameters; for a return value it is 500, which stays.
+        if (ex instanceof HandlerMethodValidationException method && !method.isForReturnValue()) {
+            return CoreError.VALIDATION_FAILED;
         }
         var mapped = find(ex);
         if (mapped == CoreError.INVALID_CREDENTIALS && isExpiredJwt(ex)) {
@@ -74,8 +74,8 @@ public class SpringErrorResolver implements ErrorResolver {
      *
      * <p>A class is listed only if neither a superclass nor the fallback gives the same error: an
      * exception of Spring Security that is not listed is an {@link CoreError#INTERNAL_ERROR}, one of
-     * Spring MVC gets the error for its status. So all 52 concrete exception classes of Spring Security
-     * 7.0 have a grouped value (ADR-011). The mapping uses class names, so none of its modules has to
+     * Spring MVC gets the error for its status. So every concrete exception class of Spring Security
+     * has a grouped value (ADR-011). The mapping uses class names, so none of its modules has to
      * be on the classpath.
      * Unknown users, wrong passwords and locked, disabled or expired accounts all map to
      * {@link CoreError#INVALID_CREDENTIALS}, so a response says nothing about an account.

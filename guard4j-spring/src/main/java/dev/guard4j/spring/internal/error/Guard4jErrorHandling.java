@@ -46,14 +46,11 @@ public class Guard4jErrorHandling {
         this.debugInfo = debugInfo;
     }
 
-    /** The error of the {@link ErrorResolver}, for an entry point that adds what the resolver does not know. */
-    WebError resolve(Throwable ex) {
-        return resolver.resolve(ex);
-    }
-
     /**
      * The error comes from the {@link Guard4jException} or from the {@link ErrorResolver}.
-     * {@code data} is what the exception exposes, {@code fields} its validation errors. If the error has
+     * {@code data} is what the exception exposes, {@code fields} its validation errors: those the application
+     * put into a {@link Guard4jException}, or the invalid input of a validation exception
+     * ({@link ValidationErrors}), whichever error the resolver gives it. If the error has
      * no HTTP mapping (it is not a {@link WebError}), the response is a generic 500 with both empty, so
      * nothing meant for a mapped error reaches the client (ADR-001). The original exception is still
      * passed on as the cause for logging. {@link DebugInfo} adds exception details to {@code data} if
@@ -67,7 +64,8 @@ public class Guard4jErrorHandling {
         if (ex instanceof Guard4jException g) {
             return process(web, ex, request, debugInfo.addTo(g.exposed(), ex), g.fields());
         }
-        return process(web, ex, request, debugInfo.addTo(Map.of(), ex), List.of());
+        var fields = ValidationErrors.fields(ex);
+        return process(web, ex, request, fields.isEmpty() ? debugInfo.addTo(Map.of(), ex) : Map.of(), fields);
     }
 
     ResponseEntity<ErrorResponse> process(WebError error,

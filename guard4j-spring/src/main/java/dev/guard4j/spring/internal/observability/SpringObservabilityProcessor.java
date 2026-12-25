@@ -49,17 +49,18 @@ public class SpringObservabilityProcessor implements ObservabilityProcessor {
 
     @Override
     public void process(ObservableEvent event, Severity level, String loggerName) {
+        var eventType = eventType(event);
         // Never let observability processing break the main application flow, and never let a
         // failure in metrics prevent the log line (ADR-016).
         try {
             metrics.record(event, level);
         } catch (Exception e) {
-            log.warn("Failed to record metrics for event: {}", eventType(event), e);
+            log.warn("Failed to record metrics for event: {}", eventType, e);
         }
         try {
-            processLogging(event, level, loggerName);
+            processLogging(event, eventType, level, loggerName);
         } catch (Exception e) {
-            log.warn("Failed to log event: {}", eventType(event), e);
+            log.warn("Failed to log event: {}", eventType, e);
         }
     }
 
@@ -69,15 +70,15 @@ public class SpringObservabilityProcessor implements ObservabilityProcessor {
      * <p>The MDC entries are set only around the log call. Values that were in the MDC before are
      * restored afterwards. The context is extracted only if the MDC does not hold it already.
      */
-    private void processLogging(ObservableEvent event, Severity level, String loggerName) {
+    private void processLogging(ObservableEvent event, String eventType, Severity level, String loggerName) {
         var logger = LoggerFactory.getLogger(loggerName);
         if (!logger.isEnabledForLevel(slf4jLevel(level))) {
             return;   // no fields, MDC or context extraction for a line nobody writes
         }
         var fields = EventFields.of(event);
         var entries = new LinkedHashMap<String, String>();
-        entries.put("guard4j.event.type", eventType(event));
-        fields.forEach((name, value) -> entries.put("guard4j.event.data." + name, value == null ? null : String.valueOf(value)));
+        entries.put("guard4j.event.type", eventType);
+        EventFields.addMdcEntries(event, fields, entries);
         if (!CurrentRequest.contextIsInMdc()) {
             try {
                 // Async and scheduled work, and security filters that run before the user is in the MDC.
@@ -99,7 +100,7 @@ public class SpringObservabilityProcessor implements ObservabilityProcessor {
             }
         });
         try {
-            logEvent(logger, event, fields, level);
+            logEvent(logger, eventType, fields, level);
         } finally {
             previous.forEach((key, value) -> {
                 if (value == null) {
@@ -115,9 +116,9 @@ public class SpringObservabilityProcessor implements ObservabilityProcessor {
      * Log the event with its fields, e.g. {@code Guard4j event: payment-processed {paymentId=P-1, amount=12.50}}.
      * The level is the log level.
      */
-    private static void logEvent(Logger logger, ObservableEvent event, Map<String, Object> fields, Severity level) {
+    private static void logEvent(Logger logger, String eventType, Map<String, Object> fields, Severity level) {
         String message = fields.isEmpty() ? "Guard4j event: {}" : "Guard4j event: {} {}";
-        Object[] args = fields.isEmpty() ? new Object[] {eventType(event)} : new Object[] {eventType(event), fields};
+        Object[] args = fields.isEmpty() ? new Object[] {eventType} : new Object[] {eventType, fields};
 
         switch (level) {
             case TRACE -> logger.trace(message, args);

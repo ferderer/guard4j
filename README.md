@@ -9,7 +9,7 @@ Error handling and observability for Java applications: a small framework-agnost
 <dependency>
     <groupId>dev.guard4j</groupId>
     <artifactId>guard4j-spring-boot-starter</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.1</version>
 </dependency>
 ```
 
@@ -39,6 +39,35 @@ Spring Boot also switches all of them off:
 ```properties
 management.metrics.enable.guard4j=false
 ```
+
+The rules for errors are checked by `Guard4jRules` from `dev.guard4j:guard4j-archunit` (test scope), in a plain JUnit test without a further dependency:
+
+```java
+class Guard4jRulesTest {
+    @Test
+    void followsTheRulesOfGuard4j() {
+        var classes = new ClassFileImporter().importPackages("com.example");
+        Guard4jRules.all().check(classes);
+        Guard4jRules.noCauseIn("com.example.ki..").check(classes);
+    }
+}
+```
+
+or as fields, if the application also has `com.tngtech.archunit:archunit-junit5`:
+
+```java
+@AnalyzeClasses(packages = "com.example")
+class Guard4jRulesTest {
+    @ArchTest static final ArchRule guard4j = Guard4jRules.all();
+    @ArchTest static final ArchRule ki = Guard4jRules.noCauseIn("com.example.ki..");
+}
+```
+
+## Supported API
+
+These packages, without their subpackages, change incompatibly only in a major version: `dev.guard4j`, `dev.guard4j.error`, `dev.guard4j.emitter`, `dev.guard4j.observability`, `dev.guard4j.spring.api`, `dev.guard4j.spring.error` and `dev.guard4j.archunit`. Everything else, such as `dev.guard4j.spring.autoconfigure` and `dev.guard4j.spring.internal`, is not API and can change in any version, even if it is `public`.
+
+The same holds for what operation relies on: error names, the logger of the error line (`dev.guard4j.errors`), meter names and tags, MDC keys and the `guard4j.*` properties ([ADR-022](docs/adr/ADR-022-Supported-Java-API.md)).
 
 ## Build
 

@@ -39,7 +39,7 @@ The rules for applications are written once, in German like the guide, as a bloc
 | `ERRORS_ARE_ENUMS` | classes that implement `Guard4jError` (not interfaces) are enums named `*Error` |
 | `ONLY_GUARD4J_EXCEPTION` | an exception with a field of a `Guard4jError` type extends `Guard4jException` |
 | `NO_EXCEPTION_MESSAGE_EXPOSED` | no method that calls `expose` calls `getMessage`, `getLocalizedMessage` or `getOriginalMessage` on a `Throwable` (a heuristic; a lambda counts for its method) |
-| `noCauseIn(packages)` | there, no `Guard4jException` gets a cause, and no method that calls `log` calls one of these message methods |
+| `noCauseIn(packages)` | there, no `Guard4jException` gets a cause, neither through a constructor nor through `initCause` (forbidden on every `Throwable`), and no method that calls `log` calls one of these message methods |
 
 **Dependency.** `guard4j-archunit` depends on `guard4j-api` and ArchUnit (`com.tngtech.archunit:archunit`). What for: rules over the bytecode of an application, which is how its tests can see calls, constructors and fields across all classes. What it costs: a test-scope dependency for the applications that want the rules, none for the others; the version follows ArchUnit's releases. Why not the JDK or an existing dependency: reflection does not see method calls, and the other modules have no bytecode analysis. A module of its own keeps ArchUnit out of `guard4j-api`, which has no runtime dependencies, and out of the starter.
 
@@ -57,5 +57,5 @@ The rules for applications are written once, in German like the guide, as a bloc
 ## Validation
 
 * Classification: **implemented**
-* Date: 2026-12-24
+* Date: 2026-12-25
 * Evidence: `Guard4jException`, `FieldError` in `guard4j-api/src/main/java/dev/guard4j/error/`; `Guard4jErrorHandling.processException`, `LevelCategoryErrorLogger`; `Guard4jRules` in `guard4j-archunit`; tests `Guard4jExceptionTest` (`aSubclassUsesTheSameChannels`), `Guard4jExceptionHandlerIT` (`exposedRecordsAndListsReachTheClient`, `logContextGoesToTheLogLineOnly`, `fieldsFillTheTopLevelFields`, `disallowedElementFailsWhereExposeIsCalled`, `shouldFallBackTo500ForErrorWithoutHttpMapping`), `LevelCategoryErrorLoggerTest.everyLevelAppendsExposedAndLogContext`, `Guard4jRulesTest`.

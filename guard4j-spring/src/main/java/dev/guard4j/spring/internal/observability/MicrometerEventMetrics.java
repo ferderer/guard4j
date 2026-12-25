@@ -5,6 +5,7 @@ import dev.guard4j.ObservableEvent;
 import dev.guard4j.error.Severity;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.DistributionSummary;
+import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tag;
 import io.micrometer.core.instrument.Tags;
@@ -29,20 +30,29 @@ import java.util.stream.Collectors;
  *
  * <p>An event with {@code @MetricTag} or {@code @Measured} components also gets meters of its own
  * under {@code guard4j.event.<event type>}, tagged with those components plus {@code level}: one
- * timer or distribution summary per measured component, or a counter if there is none. If a tag has a
- * reserved name, or another event class already uses one of the names with other tag keys, the first event
- * of the class fails and the class gets no meters of its own. Negative, non-finite and overflowing measurements are not
+ * timer or distribution summary per measured component, or a counter if there is none. If another event
+ * class already uses one of the names with other tag keys or for another type of meter, the first event of
+ * the class fails and the class gets no meters of its own. Negative, non-finite and overflowing measurements are not
  * recorded (ADR-016).
  */
 public class MicrometerEventMetrics implements EventMetrics {
 
     private static final Logger log = LoggerFactory.getLogger(MicrometerEventMetrics.class);
-    /** Names a tag must not have: a fixed list of Guard4j, for every registry (ADR-016). */
-    private static final Set<String> RESERVED_TAGS = Set.of("le", "quantile");
     private static final Duration MAX_DURATION = Duration.ofNanos(Long.MAX_VALUE);
 
-    /** The event class that registered a meter name first, and its tag keys. */
-    private record Owner(Class<?> event, Set<String> tagKeys) {}
+    /** The event class that registered a meter name first, with what all series of the name have in common. */
+    private record Owner(Class<?> event, Meter.Type type, Set<String> tagKeys) {
+
+        boolean fits(Owner other) {
+            return type == other.type && tagKeys.equals(other.tagKeys);
+        }
+
+        @Override
+        public String toString() {
+            return "a " + type.name().toLowerCase(Locale.ROOT).replace('_', ' ') + " with the tags " + tagKeys
+                + " in " + event.getName();
+        }
+    }
 
     private final MeterRegistry registry;
     /** Per event class: its own meter names, or an empty list if it was refused. */
@@ -130,8 +140,8 @@ public class MicrometerEventMetrics implements EventMetrics {
 
     /**
      * The meter names of an event class, registered with its first event. Prometheus needs the same tag
-     * keys for every series of a name, so a name that another class uses with other keys is refused. So is a
-     * class with a reserved tag.
+     * keys and the same type for every series of a name, so a class that differs in one of them from the
+     * first class with the name is refused.
      */
     private List<String> namesOf(Class<?> event, EventMeters meters, String eventType) {
         var known = names.get(event);
@@ -143,28 +153,31 @@ public class MicrometerEventMetrics implements EventMetrics {
             if (known != null) {
                 return known;
             }
-            for (var tag : meters.tags()) {
-                if (RESERVED_TAGS.contains(tag.key())) {
-                    names.put(event, List.of());
-                    throw new IllegalStateException("Event " + event.getName() + ": @MetricTag component "
-                        + tag.accessor().getName() + " has a reserved name, one of " + RESERVED_TAGS
-                        + "; the event gets no meters of its own");
-                }
-            }
             var own = meters.names(eventType);
             var tagKeys = meters.tags().stream().map(EventMeters.Tag::key).collect(Collectors.toSet());
-            for (var name : own) {
-                var owner = owners.get(name);
-                if (owner != null && !owner.tagKeys().equals(tagKeys)) {
+            var claims = new HashMap<String, Owner>();
+            for (int i = 0; i < own.size(); i++) {
+                var claim = new Owner(event, typeOf(meters, i), tagKeys);
+                var owner = owners.get(own.get(i));
+                if (owner != null && !owner.fits(claim)) {
                     names.put(event, List.of());
-                    throw new IllegalStateException("Meter " + name + " has the tags " + owner.tagKeys() + " in "
-                        + owner.event().getName() + " but " + tagKeys + " in " + event.getName()
+                    throw new IllegalStateException("Meter " + own.get(i) + " is " + owner + " but " + claim
                         + "; the latter gets no meters of its own");
                 }
+                claims.put(own.get(i), claim);
             }
-            own.forEach(name -> owners.putIfAbsent(name, new Owner(event, tagKeys)));
+            claims.forEach(owners::putIfAbsent);
             names.put(event, own);
             return own;
         }
+    }
+
+    /** The type of the meter at this position of {@link EventMeters#names}. */
+    private static Meter.Type typeOf(EventMeters meters, int index) {
+        if (meters.measurements().isEmpty()) {
+            return Meter.Type.COUNTER;
+        }
+        return meters.measurements().get(index).accessor().getReturnType() == Duration.class
+            ? Meter.Type.TIMER : Meter.Type.DISTRIBUTION_SUMMARY;
     }
 }

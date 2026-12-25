@@ -6,7 +6,6 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import dev.guard4j.spring.api.ErrorLogger;
 import dev.guard4j.spring.error.SpringError;
-import dev.guard4j.spring.internal.error.LevelCategoryErrorLogger;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -23,7 +22,7 @@ class LevelOverridesIT {
 
     @Test
     void overrideChangesTheLevelOfThisErrorOnly() {
-        var logger = (Logger) LoggerFactory.getLogger(LevelCategoryErrorLogger.class);
+        var logger = (Logger) LoggerFactory.getLogger("dev.guard4j.errors");
         var appender = new ListAppender<ILoggingEvent>();
         appender.start();
         logger.addAppender(appender);

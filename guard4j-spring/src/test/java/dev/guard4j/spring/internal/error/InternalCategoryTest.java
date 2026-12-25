@@ -66,7 +66,7 @@ class InternalCategoryTest {
 
     @Test
     void internalErrorsAreLoggedWithTheirCause() {
-        var logger = (Logger) LoggerFactory.getLogger(LevelCategoryErrorLogger.class);
+        var logger = (Logger) LoggerFactory.getLogger("dev.guard4j.errors");
         var appender = new ListAppender<ILoggingEvent>();
         appender.start();
         logger.addAppender(appender);

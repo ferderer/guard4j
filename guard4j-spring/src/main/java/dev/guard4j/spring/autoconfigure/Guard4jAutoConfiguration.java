@@ -34,7 +34,8 @@ import org.springframework.core.Ordered;
  * is one. So the application needs no exclude (ADR-007).
  *
  * <p>Runs after Boot's metrics auto-configuration, so the {@code MeterRegistry} that Actuator
- * creates exists when the {@code @ConditionalOnBean(MeterRegistry.class)} conditions are evaluated.
+ * creates exists when the conditions
+ * {@code @ConditionalOnBean(type = "io.micrometer.core.instrument.MeterRegistry")} are evaluated.
  */
 @AutoConfiguration(
     beforeName = "org.springframework.boot.webmvc.autoconfigure.error.ErrorMvcAutoConfiguration",

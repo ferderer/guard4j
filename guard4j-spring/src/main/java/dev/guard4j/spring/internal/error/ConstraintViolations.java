@@ -13,7 +13,7 @@ import java.util.List;
  * concerns a method parameter. A return value, or an object the application validated itself, is not input.
  *
  * <p>Next to {@link Guard4jConstraintViolationHandler} and {@link FieldErrors} the only class that
- * references Bean Validation, which is optional.
+ * references Bean Validation, which is optional: ask {@link ValidationErrors#isConstraintViolation} first.
  */
 final class ConstraintViolations {
 
@@ -34,6 +34,13 @@ final class ConstraintViolations {
     /** The invalid input as {@link FieldErrors} renders it; empty if any violation is not input. */
     static List<FieldError> inputFields(Throwable ex) {
         return isInput(ex) ? FieldErrors.of(((ConstraintViolationException) ex).getConstraintViolations()) : List.of();
+    }
+
+    /** The full paths, with the method, for the log line; empty without violations. */
+    static List<String> paths(Throwable ex) {
+        var violations = ((ConstraintViolationException) ex).getConstraintViolations();
+        return violations == null ? List.of()
+            : violations.stream().map(violation -> violation.getPropertyPath().toString()).toList();
     }
 
     private static boolean isInput(ConstraintViolation<?> violation) {

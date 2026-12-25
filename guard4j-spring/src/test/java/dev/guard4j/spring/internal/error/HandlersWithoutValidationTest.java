@@ -1,5 +1,6 @@
 package dev.guard4j.spring.internal.error;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -8,6 +9,7 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.Arrays;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -31,6 +33,21 @@ class HandlersWithoutValidationTest {
             assertThatThrownBy(() -> loader.loadClass("jakarta.validation.ConstraintViolationException"))
                 .isInstanceOf(ClassNotFoundException.class);
             assertThat(loader.loadClass(className).getDeclaredMethods()).isNotEmpty();
+        }
+    }
+
+    /** The error path asks {@code ValidationErrors} about every exception, so it has to run without them. */
+    @Test
+    void exceptionsAreResolvedWithoutBeanValidation() throws Exception {
+        try (var loader = classLoaderWithout("validation")) {
+            var type = loader.loadClass("dev.guard4j.spring.internal.error.ValidationErrors");
+            var fields = type.getDeclaredMethod("fields", Throwable.class);
+            fields.setAccessible(true);
+            assertThat(fields.invoke(null, new IllegalStateException("x"))).isEqualTo(List.of());
+
+            var resolver = loader.loadClass("dev.guard4j.spring.internal.error.SpringErrorResolver");
+            assertThat(resolver.getMethod("resolve", Throwable.class)
+                .invoke(resolver.getConstructor().newInstance(), new IllegalStateException("x"))).hasToString("INTERNAL_ERROR");
         }
     }
 

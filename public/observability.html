@@ -77,9 +77,12 @@ record PageServed(@MetricTag Section section, @MetricTag boolean bot,
         (incremented by <code>metric()</code>).</li>
       <li>The type is derived only from the event class (<code>PageServed</code> → <code>page-served</code>). Use a
         separate record per type.</li>
-      <li>Two event classes with the same name share a meter name, and Prometheus needs the same tags for every series
-        of it. If the tags differ, the class recorded second gets no meters of its own, with a warning that names
-        both.</li>
+      <li>In a meter name, every word of the two names is a part of its own, separated by dots: the hyphens of the event
+        type <code>page-served</code> become dots, <code>guard4j.event.page.served</code>, and a component
+        <code>responseSize</code> is appended as <code>guard4j.event.page.served.response.size</code>.</li>
+      <li>Two event classes with the same name share a meter name, and Prometheus needs the same tags and the same
+        type for every series of it. If the tags or the types (timer, summary, counter) differ, the class recorded
+        second gets no meters of its own, with a warning that names both.</li>
       <li>The event still counts in <code>guard4j.events</code>; <code>metric() &lt;= 0</code> produces no meter at
         all.</li>
     </ul>
@@ -108,8 +111,7 @@ sum(rate(guard4j_events_total{level=~"warn|error"}[5m]))</code></pre>
       milliseconds with its unit, at most three decimals: <code>duration=71.993ms</code>, not
       <code>PT0.0719925S</code>. The MDC carries the same value. If the logger's level is disabled, nothing is
       collected.</p>
-    <p>A handled error is one line of <code>dev.guard4j.spring.internal.error.LevelCategoryErrorLogger</code>, at the error's
-      severity:</p>
+    <p>A handled error is one line of the logger <code>dev.guard4j.errors</code>, at the error's severity:</p>
     <pre><code>404 ENDPOINT_NOT_FOUND — GET /orders/7 (NoResourceFoundException)</code></pre>
     <p>Status, error name, method, path and the type of the exception, for a <code>Guard4jException</code> that of its
       cause. The message of the exception is added only

@@ -1,20 +1,19 @@
 package dev.guard4j.spring.internal.error;
 
-import dev.guard4j.spring.api.ErrorResolver;
 import dev.guard4j.spring.api.ErrorResponse;
 import dev.guard4j.error.Guard4jException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
-import java.util.Map;
 import org.springframework.core.Ordered;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
- * 422 for {@code @Validated} method parameters, 500 for any other violation; the {@link ErrorResolver}
- * decides. A separate advice because Bean Validation is optional: it is only registered with
- * {@code jakarta.validation} on the classpath, so the other handlers can be loaded without it.
+ * The entry point for violations of {@code @Validated} beans and of objects the application validated
+ * itself; {@link Guard4jErrorHandling} does the work. A separate advice because Bean Validation is
+ * optional: it is only registered with {@code jakarta.validation} on the classpath, so the other handlers
+ * can be loaded without it.
  *
  * <p>Ordered one step before {@link Guard4jExceptionHandler}, so that the catch-all handler does
  * not take the exception first.
@@ -37,17 +36,7 @@ public class Guard4jConstraintViolationHandler implements Ordered {
 
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ErrorResponse> handle(ConstraintViolationException ex, Exception thrown, HttpServletRequest req) {
-        if (thrown instanceof Guard4jException) {
-            return handling.processException(thrown, req);   // the application has named the error
-        }
-        if (ex.getConstraintViolations() != null && !ex.getConstraintViolations().isEmpty()) {
-            req.setAttribute(LevelCategoryErrorLogger.VIOLATION_PATHS,
-                ex.getConstraintViolations().stream().map(violation -> violation.getPropertyPath().toString()).toList());
-        }
-        try {
-            return handling.process(handling.resolve(ex), ex, req, Map.of(), ConstraintViolations.inputFields(ex));
-        } finally {
-            req.removeAttribute(LevelCategoryErrorLogger.VIOLATION_PATHS);
-        }
+        // Spring also comes here when the violation is only the cause; a Guard4jException has named its error.
+        return handling.processException(thrown instanceof Guard4jException ? thrown : ex, req);
     }
 }

@@ -7,10 +7,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
@@ -34,6 +36,7 @@ public class SpringContextExtractor implements ContextExtractor {
     private static final String[] TRACE_ID_KEYS = {
         "traceId", "trace_id", "X-Trace-Id", "traceid"
     };
+    private static final String[] TRACE_ID_HEADERS = headers(TRACE_ID_KEYS);
 
     // W3C Trace Context: version-traceid-parentid-flags, trace ID 32 lowercase hex, not all zeros
     private static final Pattern TRACEPARENT =
@@ -45,6 +48,7 @@ public class SpringContextExtractor implements ContextExtractor {
         "correlationId", "correlation_id", "X-Correlation-ID", "X-Correlation-Id",
         "requestId", "request_id", "X-Request-ID", "X-Request-Id"
     };
+    private static final String[] CORRELATION_ID_HEADERS = headers(CORRELATION_ID_KEYS);
     
     // MDC keys for user identification, set by the application
     private static final String[] USER_ID_KEYS = {
@@ -61,30 +65,35 @@ public class SpringContextExtractor implements ContextExtractor {
 
     @Override
     public Map<String, String> extractContext() {
+        var request = CurrentRequest.get();
         Map<String, String> context = new HashMap<>();
-        extractTraceId().ifPresent(value -> context.put("traceId", value));
+        extractTraceId(request).ifPresent(value -> context.put("traceId", value));
         extractUserId().ifPresent(value -> context.put("userId", value));
-        extractCorrelationId().ifPresent(value -> context.put("correlationId", value));
+        extractCorrelationId(request).ifPresent(value -> context.put("correlationId", value));
         for (var field : config.customFields()) {
-            extractCustomField(field).ifPresent(value -> context.put(field.name(), value));
+            extractCustomField(field, request).ifPresent(value -> context.put(field.name(), value));
         }
         return context;
     }
 
     /** The {@code userId} alone, as {@link #extractContext} gives it: a custom field of that name wins. */
     Optional<String> userId() {
+        if (config.customFields().isEmpty()) {
+            return extractUserId();
+        }
+        var request = CurrentRequest.get();
         return config.customFields().stream()
             .filter(field -> "userId".equals(field.name()))
-            .map(this::extractCustomField)
+            .map(field -> extractCustomField(field, request))
             .flatMap(Optional::stream)
             .reduce((earlier, later) -> later)
             .or(this::extractUserId);
     }
 
-    Optional<String> extractTraceId() {
+    Optional<String> extractTraceId(CurrentRequest request) {
         return first(TRACE_ID_KEYS, MDC::get)
-            .or(() -> first(TRACE_ID_KEYS, CurrentRequest::header))
-            .or(() -> traceIdFromTraceparent(CurrentRequest.header("traceparent")));
+            .or(() -> first(TRACE_ID_HEADERS, request::header))
+            .or(() -> traceIdFromTraceparent(request.header("traceparent")));
     }
 
     Optional<String> extractUserId() {
@@ -99,18 +108,24 @@ public class SpringContextExtractor implements ContextExtractor {
         return first(USER_ID_KEYS, MDC::get);   // never a header: the client could claim anyone
     }
 
-    Optional<String> extractCorrelationId() {
+    Optional<String> extractCorrelationId(CurrentRequest request) {
         return first(CORRELATION_ID_KEYS, MDC::get)
-            .or(() -> first(CORRELATION_ID_KEYS, CurrentRequest::header));
+            .or(() -> first(CORRELATION_ID_HEADERS, request::header));
     }
 
-    private Optional<String> extractCustomField(Guard4jProperties.CustomField field) {
+    private Optional<String> extractCustomField(Guard4jProperties.CustomField field, CurrentRequest request) {
         var value = switch (field.source()) {
             case MDC -> MDC.get(field.key());
-            case HEADER -> CurrentRequest.header(field.key());
-            case ATTRIBUTE -> Objects.toString(CurrentRequest.attribute(field.key()), null);
+            case HEADER -> request.header(field.key());
+            case ATTRIBUTE -> Objects.toString(request.attribute(field.key()), null);
         };
         return nonBlank(value);
+    }
+
+    /** The keys to ask a request for: unlike MDC keys, header names do not differ by case. */
+    private static String[] headers(String[] keys) {
+        var names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        return Arrays.stream(keys).filter(names::add).toArray(String[]::new);
     }
 
     /** The first of the keys for which the source has a value. */

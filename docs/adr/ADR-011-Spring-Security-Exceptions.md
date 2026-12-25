@@ -42,5 +42,5 @@ Error enums of the application keep only what Spring Security does not know, suc
 ## Validation
 
 * Classification: **implemented**
-* Date: 2026-12-24
-* Evidence: `SpringErrorResolver`, `JwtExpiry`; `JwtErrorTest` runs the real decoder and validators for an expired token, a wrong signature and an expired token with another fault; `ExceptionMappingTest` checks name, status and `retryable` for all 52 concrete exceptions of Spring Security 7.0; `SpringErrorSecurityMappingTest.accountStatesAreNotToldApartFromWrongCredentials`.
+* Date: 2026-12-25
+* Evidence: `SpringErrorResolver`, `JwtExpiry`; `JwtErrorTest` runs the real decoder and validators for an expired token, a wrong signature and an expired token with another fault; `ExceptionMappingTest` checks name, status and `retryable` for the concrete exceptions of Spring Security and finds every subclass of `AuthenticationException` and `AccessDeniedException` on the classpath, so a new one does not go unnoticed; `SpringErrorSecurityMappingTest.accountStatesAreNotToldApartFromWrongCredentials`.

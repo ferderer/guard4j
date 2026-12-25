@@ -2,10 +2,16 @@ package dev.guard4j.spring.internal.error;
 
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;
+import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
+import org.springframework.core.type.filter.AssignableTypeFilter;
 import org.springframework.dao.TransientDataAccessResourceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.objenesis.SpringObjenesis;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.jwt.JwtValidationException;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
@@ -154,7 +160,6 @@ class ExceptionMappingTest {
     @Test
     void everyKnownExceptionHasItsAnswer() throws ClassNotFoundException {
         springSecurity();
-        assertThat(expected).as("the concrete exceptions of Spring Security").hasSize(52);
         springMvcAndPersistence();
 
         var resolver = new SpringErrorResolver();
@@ -166,5 +171,25 @@ class ExceptionMappingTest {
                 .as(entry.getKey()).isEqualTo(entry.getValue());
         }
         softly.assertAll();
+    }
+
+    /** A new exception after an update of Spring Security needs a decision, so it has to be listed above. */
+    @Test
+    void everyAuthenticationAndAccessDeniedExceptionOfSpringSecurityIsListed() {
+        springSecurity();
+        var scanner = new ClassPathScanningCandidateComponentProvider(false) {
+            @Override
+            protected boolean isCandidateComponent(AnnotatedBeanDefinition definition) {
+                return definition.getMetadata().isConcrete();   // nested classes too
+            }
+        };
+        scanner.addIncludeFilter(new AssignableTypeFilter(AuthenticationException.class));
+        scanner.addIncludeFilter(new AssignableTypeFilter(AccessDeniedException.class));
+
+        var found = scanner.findCandidateComponents("org.springframework.security").stream()
+            .map(BeanDefinition::getBeanClassName).toList();
+
+        assertThat(found).contains(SECURITY + "authentication.BadCredentialsException");
+        assertThat(expected.keySet()).containsAll(found);
     }
 }

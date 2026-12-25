@@ -29,7 +29,8 @@ What an application can rely on:
   Each field has the path the client sent (ADR-008); the full path of a violation, with the method, stays in the log.
   A violation that concerns no parameter, such as an invalid return value or an object the application
   validated itself, is an internal failure (500), not an input error, in a controller as on `/error`.
-  The `ErrorResolver` decides for both.
+  The `ErrorResolver` decides on every path, also one of the application; the `fields` come from the exception,
+  whichever error the resolver gives it.
 * **Content negotiation applies**, so an application can render `ErrorResponse` as HTML. If no converter meets the `Accept` header, the response is JSON; it never turns into 406.
 * **A failing logger or metrics bean** does not replace the response.
 * **An application's own error wins**: a `Guard4jException` keeps its error whatever its cause is.
@@ -42,5 +43,5 @@ What an application can rely on:
 ## Validation
 
 * Classification: **implemented**
-* Date: 2026-12-24
-* Evidence: the bean `Guard4jErrorHandling` and the entry points that delegate to it in `guard4j-spring/src/main/java/dev/guard4j/spring/internal/error/`; `Guard4jWebAutoConfiguration.guard4jErrorPageRegistrar`; tests `Guard4jExceptionHandlerIT.shouldReplaceBootsErrorControllerWithoutApplicationExclude`, `ErrorStatusIT`, `ErrorStatusWithoutBootErrorHandlingIT` (with the exclude), `SpringHttpContractIT`, `SpringErrorIT.subclassesOfGeneralExceptionsKeepTheirStatus`, `SpringHttpContractIT.aViolationWithoutAParameterIsInternalInAController`, `SpringHttpContractIT.aViolationWithoutAParameterIsInternalOnTheErrorPage`, `ErrorPathTest`, `ValidationResponseTest`.
+* Date: 2026-12-25
+* Evidence: the bean `Guard4jErrorHandling` and the entry points that delegate to it in `guard4j-spring/src/main/java/dev/guard4j/spring/internal/error/`; `Guard4jWebAutoConfiguration.guard4jErrorPageRegistrar`; tests `Guard4jExceptionHandlerIT.shouldReplaceBootsErrorControllerWithoutApplicationExclude`, `ErrorStatusIT`, `ErrorStatusWithoutBootErrorHandlingIT` (with the exclude), `SpringHttpContractIT`, `SpringErrorIT.subclassesOfGeneralExceptionsKeepTheirStatus`, `SpringHttpContractIT.aViolationWithoutAParameterIsInternalInAController`, `SpringHttpContractIT.aViolationWithoutAParameterIsInternalOnTheErrorPage`, `ErrorPathTest`, `ValidationResponseTest`, `ValidationEntryPointsTest` (the same exception through the handlers and `/error`, with the default resolver and one of the application).

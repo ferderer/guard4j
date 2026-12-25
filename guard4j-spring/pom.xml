@@ -4,9 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>dev.guard4j</groupId>
     <artifactId>guard4j-spring-boot-starter</artifactId>
-    <version>1.0.0</version>
 
     <name>Guard4j Spring Boot Starter</name>
     <description>
@@ -16,7 +14,7 @@
     <parent>
         <groupId>dev.guard4j</groupId>
         <artifactId>guard4j-parent</artifactId>
-        <version>1.0.0</version>
+        <version>1.0.1</version>
         <relativePath>..</relativePath>
     </parent>
 

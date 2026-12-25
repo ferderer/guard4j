@@ -61,7 +61,7 @@ class SpringContextExtractorTest {
     void extractTraceId_shouldExtractFromMDC() {
         MDC.put("traceId", "trace-123");
         
-        var traceId = contextExtractor.extractTraceId();
+        var traceId = contextExtractor.extractTraceId(CurrentRequest.get());
         
         assertThat(traceId).hasValue("trace-123");
     }
@@ -70,7 +70,7 @@ class SpringContextExtractorTest {
     void extractTraceId_shouldExtractFromAlternativeMDCKeys() {
         MDC.put("trace_id", "trace-456");
         
-        var traceId = contextExtractor.extractTraceId();
+        var traceId = contextExtractor.extractTraceId(CurrentRequest.get());
         
         assertThat(traceId).hasValue("trace-456");
     }
@@ -83,7 +83,7 @@ class SpringContextExtractorTest {
         request.addHeader("X-Span-Id", "span-2");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
 
-        assertThat(contextExtractor.extractTraceId()).isEmpty();
+        assertThat(contextExtractor.extractTraceId(CurrentRequest.get())).isEmpty();
     }
 
     @Test
@@ -92,7 +92,7 @@ class SpringContextExtractorTest {
         request.addHeader("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
 
-        assertThat(contextExtractor.extractTraceId()).hasValue("4bf92f3577b34da6a3ce929d0e0e4736");
+        assertThat(contextExtractor.extractTraceId(CurrentRequest.get())).hasValue("4bf92f3577b34da6a3ce929d0e0e4736");
     }
 
     @Test
@@ -100,12 +100,12 @@ class SpringContextExtractorTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("traceparent", "00-00000000000000000000000000000000-00f067aa0ba902b7-01");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
-        assertThat(contextExtractor.extractTraceId()).isEmpty();
+        assertThat(contextExtractor.extractTraceId(CurrentRequest.get())).isEmpty();
 
         request = new MockHttpServletRequest();
         request.addHeader("traceparent", "garbage");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
-        assertThat(contextExtractor.extractTraceId()).isEmpty();
+        assertThat(contextExtractor.extractTraceId(CurrentRequest.get())).isEmpty();
     }
 
     @Test
@@ -115,7 +115,7 @@ class SpringContextExtractorTest {
         request.addHeader("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
 
-        assertThat(contextExtractor.extractTraceId()).hasValue("from-mdc");
+        assertThat(contextExtractor.extractTraceId(CurrentRequest.get())).hasValue("from-mdc");
     }
 
     @Test
@@ -124,7 +124,7 @@ class SpringContextExtractorTest {
         request.addHeader("X-Trace-Id", "trace-header-789");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
         
-        var traceId = contextExtractor.extractTraceId();
+        var traceId = contextExtractor.extractTraceId(CurrentRequest.get());
         
         assertThat(traceId).hasValue("trace-header-789");
     }
@@ -166,7 +166,7 @@ class SpringContextExtractorTest {
     void extractCorrelationId_shouldExtractFromMDC() {
         MDC.put("correlationId", "corr-123");
         
-        var correlationId = contextExtractor.extractCorrelationId();
+        var correlationId = contextExtractor.extractCorrelationId(CurrentRequest.get());
         
         assertThat(correlationId).hasValue("corr-123");
     }
@@ -177,9 +177,29 @@ class SpringContextExtractorTest {
         request.addHeader("X-Correlation-ID", "corr-header-456");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
         
-        var correlationId = contextExtractor.extractCorrelationId();
+        var correlationId = contextExtractor.extractCorrelationId(CurrentRequest.get());
         
         assertThat(correlationId).hasValue("corr-header-456");
+    }
+
+    /** Header names do not differ by case; for MDC keys that differ, both are read. */
+    @Test
+    void extractContext_shouldAskForEachHeaderOnce() {
+        var asked = new ArrayList<String>();
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest() {
+            @Override
+            public String getHeader(String name) {
+                asked.add(name.toLowerCase(java.util.Locale.ROOT));
+                return super.getHeader(name);
+            }
+        }));
+
+        contextExtractor.extractContext();
+
+        assertThat(asked).doesNotHaveDuplicates()
+            .contains("traceid", "x-trace-id", "traceparent", "x-correlation-id", "x-request-id");
+        MDC.put("traceid", "lower-case");
+        assertThat(contextExtractor.extractContext()).containsEntry("traceId", "lower-case");
     }
 
     @Test

@@ -210,9 +210,20 @@ if (!violations.isEmpty()) {
     <pre><code>&lt;dependency&gt;
     &lt;groupId&gt;dev.guard4j&lt;/groupId&gt;
     &lt;artifactId&gt;guard4j-archunit&lt;/artifactId&gt;
-    &lt;version&gt;1.0.0&lt;/version&gt;
+    &lt;version&gt;1.0.1&lt;/version&gt;
     &lt;scope&gt;test&lt;/scope&gt;
 &lt;/dependency&gt;</code></pre>
+    <p>In a plain JUnit test, without a further dependency:</p>
+    <pre><code>class Guard4jRulesTest {
+    @Test
+    void followsTheRulesOfGuard4j() {
+        var classes = new ClassFileImporter().importPackages("com.example");
+        Guard4jRules.all().check(classes);
+        Guard4jRules.noCauseIn("com.example.ki..").check(classes);
+    }
+}</code></pre>
+    <p>Or as fields. <code>@AnalyzeClasses</code> and <code>@ArchTest</code> come from
+      <code>com.tngtech.archunit:archunit-junit5</code>, which your application has to add itself:</p>
     <pre><code>@AnalyzeClasses(packages = "com.example")
 class Guard4jRulesTest {
     @ArchTest static final ArchRule guard4j = Guard4jRules.all();
@@ -258,7 +269,8 @@ class Guard4jRulesTest {
     <ul>
       <li>Failed input validation (<code>@Valid</code>, <code>@Validated</code>) answers 422, a request that cannot be
         read answers 400. A violation that concerns no parameter, such as an invalid return value or an object your
-        code validated itself, is an internal failure (500).</li>
+        code validated itself, is an internal failure (500). An <code>ErrorResolver</code> of your own decides
+        instead, for controllers as for <code>/error</code>; <code>fields</code> stays the same.</li>
       <li>Exceptions that carry a status, such as a <code>ResponseStatusException</code> or a class annotated with
         <code>@ResponseStatus</code>, keep it and their headers, such as <code>Allow</code>.</li>
       <li>Such a status, or one set with <code>sendError</code>, is answered with the general error for it: 409 as
@@ -323,8 +335,9 @@ AuthenticationEntryPoint entryPoint(
       generic exceptions of the JDK answer 500: a client error is thrown as <code>Guard4jException</code>.</p>
 
     <h2 id="logging">Log line and counter</h2>
-    <p>A handled error is one log line and one count of <code>guard4j.http.errors</code>, not an event. What the
-      line contains is described under <a href="/observability#logging">observability</a>.</p>
+    <p>A handled error is one log line and one count of <code>guard4j.http.errors</code>, not an event. The
+      logger is <code>dev.guard4j.errors</code>, for <code>logging.level</code> and filters. What the line contains is
+      described under <a href="/observability#logging">observability</a>.</p>
 
     <h2 id="replacing">Replacing parts</h2>
     <p>Three parts of the error handling are beans. Register one of your own to replace the default:</p>

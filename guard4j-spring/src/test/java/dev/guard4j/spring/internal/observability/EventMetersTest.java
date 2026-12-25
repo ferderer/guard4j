@@ -7,6 +7,9 @@ import dev.guard4j.error.Severity;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
@@ -15,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Meters of their own for events with {@code @MetricTag} and {@code @Measured} components (ADR-016). */
+@ExtendWith(OutputCaptureExtension.class)
 class EventMetersTest {
 
     enum Section { BLOG, PROJECTS }
@@ -42,6 +46,20 @@ class EventMetersTest {
 
     /** {@code guard4j.event.upload.size.bytes}, the meter of {@link Upload#sizeBytes()}. */
     record UploadSize(@Measured long bytes) implements ObservableEvent {}
+
+    // Pairs with the same meter name and tag keys, but another type of meter
+
+    record Reply(@MetricTag boolean bot, @Measured long size) implements ObservableEvent {}
+
+    record ReplySize(@MetricTag boolean bot) implements ObservableEvent {}
+
+    record Fetch(@MetricTag boolean bot, @Measured Duration time) implements ObservableEvent {}
+
+    record FetchTime(@MetricTag boolean bot) implements ObservableEvent {}
+
+    record CacheHit(@Measured Duration age) implements ObservableEvent {}
+
+    record Cache(@Measured long hitAge) implements ObservableEvent {}
 
     record Bucket(@MetricTag Section section, @MetricTag boolean le) implements ObservableEvent {}
 
@@ -164,26 +182,40 @@ class EventMetersTest {
         assertThat(registry.get("guard4j.events").tag("event_type", "upload-size").counter().count()).isEqualTo(2);
     }
 
+    /** Micrometer would refuse the second type with every event, or not at all if the tag values differ. */
     @Test
-    void reservedTagNamesFailOnceAndNameClassAndComponent() {
-        assertThatThrownBy(() -> metrics.record(new Bucket(Section.BLOG, true), Severity.INFO))
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessageContainingAll(Bucket.class.getName(), "component le ");
-        assertThatThrownBy(() -> metrics.record(new Share(Section.BLOG, 1), Severity.INFO))
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessageContainingAll(Share.class.getName(), "component quantile ");
-        metrics.record(new Bucket(Section.BLOG, true), Severity.INFO);   // reported once, then only counted
+    void twoClassesWithTheSameNameAndAnotherMeterTypeFailOnceAndNameBoth() {
+        assertTypeConflict(new Reply(true, 1), new ReplySize(true), "guard4j.event.reply.size", "distribution summary", "counter");
+        assertTypeConflict(new Fetch(true, Duration.ofMillis(1)), new FetchTime(true), "guard4j.event.fetch.time", "timer", "counter");
+        assertTypeConflict(new CacheHit(Duration.ofMillis(1)), new Cache(1), "guard4j.event.cache.hit.age", "timer",
+            "distribution summary");
+    }
 
-        assertThat(registry.getMeters()).extracting(m -> m.getId().getName()).containsOnly("guard4j.events");
-        assertThat(registry.get("guard4j.events").tag("event_type", "bucket").counter().count()).isEqualTo(2);
+    private void assertTypeConflict(ObservableEvent first, ObservableEvent second, String meter, String... types) {
+        metrics.record(first, Severity.INFO);
+        assertThatThrownBy(() -> metrics.record(second, Severity.INFO))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContainingAll(meter, first.getClass().getName(), second.getClass().getName())
+            .hasMessageContainingAll(types);
+        metrics.record(second, Severity.INFO);   // reported once, then only counted
+
+        assertThat(registry.find(meter).meters()).hasSize(1);
+        assertThat(registry.get("guard4j.events").tag("event_type", SpringObservabilityProcessor.eventType(second))
+            .counter().count()).isEqualTo(2);
     }
 
     @Test
-    void levelIsReservedForTheSeverity() {
+    void reservedTagNamesCostTheOwnMetersAndNameClassAndComponent(CapturedOutput output) {
+        metrics.record(new Bucket(Section.BLOG, true), Severity.INFO);
+        metrics.record(new Share(Section.BLOG, 1), Severity.INFO);
         metrics.record(new Shadowing(true), Severity.WARN);
 
-        assertThat(registry.getMeters()).extracting(m -> m.getId().getName()).containsExactly("guard4j.events");
-        assertThat(registry.get("guard4j.events").counter().getId().getTag("level")).isEqualTo("warn");
+        assertThat(registry.getMeters()).extracting(m -> m.getId().getName()).containsOnly("guard4j.events");
+        assertThat(registry.get("guard4j.events").tag("event_type", "shadowing").counter().getId().getTag("level"))
+            .isEqualTo("warn");
+        assertThat(output).contains(Bucket.class.getName() + ": component le ")
+            .contains(Share.class.getName() + ": component quantile ")
+            .contains(Shadowing.class.getName() + ": component level ");
     }
 
     @Test

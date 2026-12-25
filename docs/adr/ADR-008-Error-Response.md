@@ -44,5 +44,5 @@ The `path` of a field names the value as the client sent it: `email`, `urls[0]`,
 ## Validation
 
 * Classification: **implemented**
-* Date: 2026-12-24
-* Evidence: `ErrorResponse` and `FieldErrors` in `guard4j-spring/src/main/java/dev/guard4j/spring/api/`; `ErrorDimensions` and `Guard4jErrorHandling.processException` in `guard4j-spring/src/main/java/dev/guard4j/spring/internal/error/`; tests `ErrorDimensionsTest.containsWhatAClientActsOnButNeitherSeverityNorHttpStatus`, `ErrorDimensionsTest.includesApplicationDimensionsAndConstantBodies`, `ValidationFieldsTest`, `ValidationPathsTest`, `FieldErrorsTest`, `EmptyValuesIT` (`{}` and `[]` on every path), `Guard4jExceptionHandlerIT` (`data` from `expose`, `fields` from `field`, both empty in the fallback 500).
+* Date: 2026-12-25
+* Evidence: `ErrorResponse` and `FieldErrors` in `guard4j-spring/src/main/java/dev/guard4j/spring/api/`; `ErrorDimensions`, `Guard4jErrorHandling.processException` and `ValidationErrors` (the only extraction of `fields` from an exception) in `guard4j-spring/src/main/java/dev/guard4j/spring/internal/error/`; tests `ErrorDimensionsTest.containsWhatAClientActsOnButNeitherSeverityNorHttpStatus`, `ErrorDimensionsTest.includesApplicationDimensionsAndConstantBodies`, `ValidationFieldsTest`, `ValidationPathsTest`, `ValidationEntryPointsTest` (the same body on every entry point, no debug details for rejected input), `FieldErrorsTest`, `EmptyValuesIT` (`{}` and `[]` on every path), `Guard4jExceptionHandlerIT` (`data` from `expose`, `fields` from `field`, both empty in the fallback 500).

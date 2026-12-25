@@ -19,7 +19,20 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.codeUnits;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 /**
- * Architecture rules for applications that use Guard4j, for a test with ArchUnit:
+ * Architecture rules for applications that use Guard4j. In a plain JUnit test they need nothing else:
+ *
+ * <pre>{@code
+ * class Guard4jRulesTest {
+ *     @Test
+ *     void followsTheRulesOfGuard4j() {
+ *         var classes = new ClassFileImporter().importPackages("com.example");
+ *         Guard4jRules.all().check(classes);
+ *         Guard4jRules.noCauseIn("com.example.ki..").check(classes);
+ *     }
+ * }
+ * }</pre>
+ *
+ * <p>With {@code com.tngtech.archunit:archunit-junit5}, which the application adds itself, they are fields:
  *
  * <pre>{@code
  * @AnalyzeClasses(packages = "com.example")
@@ -83,7 +96,8 @@ public final class Guard4jRules {
     }
 
     /**
-     * In these packages no {@code Guard4jException} gets a cause, and no method or constructor (with
+     * In these packages no {@code Guard4jException} gets a cause: none is passed to a constructor, and nothing
+     * calls {@link Throwable#initCause}, on whatever exception. And no method or constructor (with
      * its lambdas) that calls {@code Guard4jException.log} calls {@code getMessage}, {@code getLocalizedMessage} or
      * {@code getOriginalMessage} on a {@link Throwable}: for code whose exceptions can carry
      * confidential data. Like the other rules on messages a heuristic. Fails if the packages contain no
@@ -95,6 +109,7 @@ public final class Guard4jRules {
         return codeUnits()
             .that().areDeclaredInClassesThat().resideInAnyPackage(packageIdentifiers)
             .should(notPassCause())
+            .andShould(notCallInitCause())
             .andShould(notCallBoth("log"));
     }
 
@@ -141,6 +156,19 @@ public final class Guard4jRules {
                     .filter(call -> call.getTargetOwner().isAssignableTo(Guard4jException.class))
                     .filter(call -> call.getTarget().getRawParameterTypes().stream()
                         .anyMatch(type -> type.isAssignableTo(Throwable.class)))
+                    .forEach(call -> events.add(SimpleConditionEvent.violated(call, call.getDescription())));
+            }
+        };
+    }
+
+    /** On any exception: the type at the call can be {@code Throwable}, also for a {@code Guard4jException}. */
+    private static ArchCondition<JavaCodeUnit> notCallInitCause() {
+        return new ArchCondition<>("not call Throwable.initCause") {
+            @Override
+            public void check(JavaCodeUnit codeUnit, ConditionEvents events) {
+                codeUnit.getMethodCallsFromSelf().stream()
+                    .filter(call -> call.getName().equals("initCause"))
+                    .filter(call -> call.getTargetOwner().isAssignableTo(Throwable.class))
                     .forEach(call -> events.add(SimpleConditionEvent.violated(call, call.getDescription())));
             }
         };

@@ -14,7 +14,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 /**
  * The meters of an event class beyond the shared counter: its {@link MetricTag} and
@@ -40,8 +39,8 @@ final class EventMeters {
         }
     }
 
-    /** A measurement: meter name suffix in dot case; a timer for a duration, otherwise a summary. */
-    record Measurement(String name, Method accessor, boolean duration) {
+    /** A measurement: meter name suffix in dot case; a timer for a {@link Duration}, otherwise a summary. */
+    record Measurement(String name, Method accessor) {
 
         Object value(ObservableEvent event) {
             return read(accessor, event);
@@ -90,14 +89,17 @@ final class EventMeters {
             : measurements.stream().map(m -> base + "." + m.name()).toList();
     }
 
-    /** Tag key the shared severity uses; a component cannot replace it. */
+    /** The tag key of the severity. */
     static final String LEVEL = "level";
+
+    /** Names a tag must not have: a fixed list of Guard4j, for every registry (ADR-016). */
+    private static final List<String> RESERVED_TAGS = List.of(LEVEL, "le", "quantile");
 
     private static EventMeters read(Class<?> type) {
         var tags = new ArrayList<Tag>();
         var measurements = new ArrayList<Measurement>();
         // Prometheus form of tag keys and meter names: fooBar and foo_bar are the same there.
-        var keys = new HashSet<String>(Set.of(LEVEL));
+        var keys = new HashSet<String>();
         var names = new HashSet<String>();
         for (var component : type.getRecordComponents()) {
             boolean tag = component.isAnnotationPresent(MetricTag.class);
@@ -109,8 +111,9 @@ final class EventMeters {
                 : tag && !isTagType(component.getType()) ? "is @MetricTag but neither an enum nor a boolean"
                 : measured && !isMeasuredType(component.getType()) ? "is @Measured but neither a Duration nor a number"
                 : !component.getAccessor().trySetAccessible() ? "cannot be read"
+                : tag && RESERVED_TAGS.contains(words(component, "_")) ? "is a @MetricTag with a reserved name, one of "
+                    + RESERVED_TAGS
                 : tag && !keys.add(words(component, "_")) ? "repeats the tag key " + words(component, "_")
-                    + " (\"" + LEVEL + "\" is reserved for the severity)"
                 : measured && !names.add(words(component, "_")) ? "repeats the meter name " + words(component, ".")
                 : null;
             if (problem != null) {
@@ -121,8 +124,7 @@ final class EventMeters {
             if (tag) {
                 tags.add(new Tag(words(component, "_"), component.getAccessor()));
             } else {
-                measurements.add(new Measurement(words(component, "."), component.getAccessor(),
-                    component.getType() == Duration.class));
+                measurements.add(new Measurement(words(component, "."), component.getAccessor()));
             }
         }
         return new EventMeters(List.copyOf(tags), List.copyOf(measurements));

@@ -1,8 +1,32 @@
 # Changelog
 
+## 1.0.1 (2026-12-25)
+
+First release on Maven Central: `dev.guard4j:guard4j-api`, `dev.guard4j:guard4j-spring-boot-starter` and `dev.guard4j:guard4j-archunit`.
+
+Compared with 1.0.0, no change to the supported Java API, the structure of the response, meter names or properties. The logger of the error line has a new name, see "Changed".
+
+### Fixed
+
+- A failed validation gets the same status, body and `fields` whether a controller throws it or it reaches `/error`. There, `@Valid` bodies and `@Validated` parameters had no `fields`, and constrained controller parameters answered `BAD_REQUEST` (400) instead of `VALIDATION_FAILED` (422) (ADR-007).
+- An `ErrorResolver` of the application now also decides for invalid input in controllers, a `MethodArgumentNotValidException` or a `HandlerMethodValidationException`; the handlers had fixed `VALIDATION_FAILED`. It already decided for invalid return values. A resolver that answers every exception it does not know with a 500 has to return `CoreError.VALIDATION_FAILED` for a `MethodArgumentNotValidException`, and for a `HandlerMethodValidationException` only if `isForReturnValue()` is false: an invalid return value is the application's fault and stays `CoreError.INTERNAL_ERROR` (500), as with the default resolver.
+- With `guard4j.include-debug-info` or `include-stack-trace`, `data.debug` no longer appears on `/error` for failed input validation: Spring's messages contain the rejected values. A violation that concerns no input has it on every path now.
+- The log line of a `ConstraintViolationException` has the full paths of the violations also on `/error`.
+- Two event classes that share a meter name with the same tags but different types (timer, distribution summary, counter): the class recorded second gets no meters of its own, with one warning that names both. Before, the conflict surfaced as a warning with every event or as a meter of two types (ADR-016).
+- `Guard4jRules.noCauseIn` also forbids calls of `Throwable.initCause` in the packages. A test that passed can fail now: such a call gives an exception the cause that the rule excludes (ADR-020).
+
+### Changed
+
+- The error line is logged under the fixed name `dev.guard4j.errors`, before under the class name `dev.guard4j.spring.internal.error.LevelCategoryErrorLogger`. Change `logging.level` entries that name the old logger or one of its packages below `dev.guard4j`, and filters on the logger name in log pipelines: they no longer match, without an error. An entry for `dev.guard4j` still applies.
+- Error names, this logger name, meter names and tags, MDC keys and properties are contract from now on: they are added to, but changed or removed only in a major version (ADR-022).
+- The supported Java API is written down as a list of packages, including `dev.guard4j.spring.error` with `SpringError`; everything else, such as `dev.guard4j.spring.autoconfigure` and `dev.guard4j.spring.internal`, can change in any version (ADR-022). The bean methods of `Guard4jWebAutoConfiguration` are package-private.
+- An event with a tag named `le` or `quantile` is reported like one named `level`: one warning of `EventMeters` that names class and component, without a stack trace.
+- The request context asks for each header name once, regardless of case, and looks up the request once.
+- The documentation shows `Guard4jRules` in a plain JUnit test, says that `@AnalyzeClasses` needs `archunit-junit5`, and explains how event type and component become a meter name.
+
 ## 1.0.0 (2026-12-25)
 
-First release for Maven Central: `dev.guard4j:guard4j-api`, `dev.guard4j:guard4j-spring-boot-starter` and `dev.guard4j:guard4j-archunit`.
+Released as a tag and on GitHub only; the artifacts are on Maven Central from 1.0.1 on.
 
 Requires Java 21 and Spring Boot 4.1 or later; open source support for 4.0 ends on 2026-12-31.
 

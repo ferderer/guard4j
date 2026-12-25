@@ -70,7 +70,8 @@ class Guard4jRulesTest {
         assertThat(violations(Guard4jRules.noCauseIn("fixtures.cause.bad.."), "cause.bad"))
             .contains("Assistant.answer")
             .contains("Assistant.summarize")
-            .contains("getMessage");
+            .contains("getMessage")
+            .containsPattern("Assistant\\.translate.* calls method <.*\\.initCause\\(java\\.lang\\.Throwable\\)>");
     }
 
     @Test

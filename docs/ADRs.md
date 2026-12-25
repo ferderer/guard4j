@@ -49,3 +49,4 @@ The decisions behind Guard4j that matter to its users. Each ADR states the decis
 | ADR | Title | Status | Implementation |
 |---|---|---|---|
 | [ADR-019](adr/ADR-019-Apache-License.md) | Apache License 2.0 | Accepted | Implemented |
+| [ADR-022](adr/ADR-022-Supported-Java-API.md) | The supported Java API and the operational contract | Accepted | Implemented |

@@ -17,7 +17,6 @@ import org.springframework.security.web.csrf.InvalidCsrfTokenException;
 import org.springframework.security.web.csrf.MissingCsrfTokenException;
 import org.springframework.security.web.firewall.RequestRejectedException;
 
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -25,28 +24,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class SpringErrorSecurityMappingTest {
     private final SpringErrorResolver resolver = new SpringErrorResolver();
-
-    /** Fix 15, part 2: these were unmapped and became 500. */
-    @Test
-    void contentNegotiationAndUploadErrorsKeepTheirStatus() {
-        assertThat(resolver.resolve(new org.springframework.web.HttpMediaTypeNotAcceptableException("x")))
-            .isEqualTo(SpringError.NOT_ACCEPTABLE);
-        assertThat(resolver.resolve(new org.springframework.web.HttpMediaTypeNotSupportedException("x")))
-            .isEqualTo(SpringError.UNSUPPORTED_MEDIA_TYPE);
-        assertThat(resolver.resolve(new org.springframework.web.multipart.MaxUploadSizeExceededException(1)))
-            .isEqualTo(SpringError.PAYLOAD_TOO_LARGE);
-        assertThat(SpringError.NOT_ACCEPTABLE.httpStatus().value()).isEqualTo(406);
-        assertThat(SpringError.PAYLOAD_TOO_LARGE.httpStatus().value()).isEqualTo(413);
-        assertThat(SpringError.UNSUPPORTED_MEDIA_TYPE.httpStatus().value()).isEqualTo(415);
-    }
-
-    @Test
-    void unreadableRequestBodyIsNotReadable() {
-        var ex = new org.springframework.http.converter.HttpMessageNotReadableException(
-            "bad", new org.springframework.mock.http.MockHttpInputMessage(new byte[0]));
-        assertThat(resolver.resolve(ex)).isEqualTo(SpringError.MESSAGE_NOT_READABLE);
-        assertThat(SpringError.MESSAGE_NOT_READABLE.httpStatus().value()).isEqualTo(400);
-    }
 
     @Test
     void accountStatesAreNotToldApartFromWrongCredentials() {
@@ -108,13 +85,5 @@ class SpringErrorSecurityMappingTest {
     void unmappedSubclassesOfSpringSecurityAreInternalErrors() {
         assertThat(resolver.resolve(new AuthenticationException("x") {}))
             .isEqualTo(CoreError.INTERNAL_ERROR);
-    }
-
-    @Test
-    void statusesFollowAdr0069() {
-        assertThat(CoreError.INVALID_CREDENTIALS.httpStatus().value()).isEqualTo(401);
-        assertThat(CoreError.TOKEN_EXPIRED.httpStatus().value()).isEqualTo(401);
-        assertThat(CoreError.ACCESS_DENIED.httpStatus().value()).isEqualTo(403);
-        assertThat(SpringError.CSRF_ERROR.httpStatus().value()).isEqualTo(403);
     }
 }

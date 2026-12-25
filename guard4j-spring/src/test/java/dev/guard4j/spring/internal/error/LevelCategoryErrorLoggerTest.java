@@ -48,9 +48,26 @@ class LevelCategoryErrorLoggerTest {
             .doesNotThrowAnyException();
     }
 
+    /** Part of the contract with applications: levels and log pipelines name it (ADR-022). */
+    @Test
+    void theErrorLineHasAFixedLoggerName() {
+        var root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+        var appender = new ListAppender<ILoggingEvent>();
+        appender.start();
+        root.addAppender(appender);
+        try {
+            new LevelCategoryErrorLogger(Map.of())
+                .log(SpringError.METHOD_NOT_ALLOWED, null, new MockHttpServletRequest("GET", "/x"));
+        } finally {
+            root.detachAppender(appender);
+        }
+
+        assertThat(appender.list).singleElement().extracting(ILoggingEvent::getLoggerName).isEqualTo("dev.guard4j.errors");
+    }
+
     @Test
     void levelOverrideChangesTheLogLevel() {
-        var logger = (Logger) LoggerFactory.getLogger(LevelCategoryErrorLogger.class);
+        var logger = (Logger) LoggerFactory.getLogger("dev.guard4j.errors");
         var appender = new ListAppender<ILoggingEvent>();
         appender.start();
         logger.addAppender(appender);
@@ -66,7 +83,7 @@ class LevelCategoryErrorLoggerTest {
 
     @Test
     void everyLineNamesTheExceptionTypeButNotItsMessage() {
-        var logger = (Logger) LoggerFactory.getLogger(LevelCategoryErrorLogger.class);
+        var logger = (Logger) LoggerFactory.getLogger("dev.guard4j.errors");
         var appender = new ListAppender<ILoggingEvent>();
         appender.start();
         logger.addAppender(appender);
@@ -86,7 +103,7 @@ class LevelCategoryErrorLoggerTest {
 
     @Test
     void everyLevelAppendsExposedAndLogContext() {
-        var logger = (Logger) LoggerFactory.getLogger(LevelCategoryErrorLogger.class);
+        var logger = (Logger) LoggerFactory.getLogger("dev.guard4j.errors");
         var appender = new ListAppender<ILoggingEvent>();
         appender.start();
         logger.addAppender(appender);
@@ -111,7 +128,7 @@ class LevelCategoryErrorLoggerTest {
 
     @Test
     void contextCannotStartALineOfItsOwn() {
-        var logger = (Logger) LoggerFactory.getLogger(LevelCategoryErrorLogger.class);
+        var logger = (Logger) LoggerFactory.getLogger("dev.guard4j.errors");
         var appender = new ListAppender<ILoggingEvent>();
         appender.start();
         logger.addAppender(appender);
@@ -130,7 +147,7 @@ class LevelCategoryErrorLoggerTest {
 
     @Test
     void aDisabledLevelReadsNeitherRequestNorCause() {
-        var logger = (Logger) LoggerFactory.getLogger(LevelCategoryErrorLogger.class);
+        var logger = (Logger) LoggerFactory.getLogger("dev.guard4j.errors");
         var request = mock(HttpServletRequest.class);
         var cause = mock(RuntimeException.class);
         logger.setLevel(Level.ERROR);

@@ -21,7 +21,7 @@ import java.util.Map;
  */
 final class EventFields {
 
-    private record Field(String name, Method accessor) {}
+    private record Field(String name, String mdcKey, Method accessor) {}
 
     private static final ClassValue<List<Field>> FIELDS = new ClassValue<>() {
         @Override
@@ -32,7 +32,7 @@ final class EventFields {
             return Arrays.stream(type.getRecordComponents())
                 .map(RecordComponent::getAccessor)
                 .filter(accessor -> accessor.trySetAccessible())
-                .map(accessor -> new Field(accessor.getName(), accessor))
+                .map(accessor -> new Field(accessor.getName(), "guard4j.event.data." + accessor.getName(), accessor))
                 .toList();
         }
     };
@@ -61,5 +61,13 @@ final class EventFields {
             }
         }
         return fields;
+    }
+
+    /** Adds the values that {@link #of} returned for the event to the MDC entries of its log line. */
+    static void addMdcEntries(ObservableEvent event, Map<String, Object> values, Map<String, String> entries) {
+        for (var field : FIELDS.get(event.getClass())) {
+            var value = values.get(field.name());
+            entries.put(field.mdcKey(), value == null ? null : String.valueOf(value));
+        }
     }
 }

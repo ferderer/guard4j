@@ -41,9 +41,10 @@
         <tr><td><code>guard4j.level-overrides.&lt;ERROR_NAME&gt;</code></td><td>–</td><td>level of the error's log line,
           e.g. <code>guard4j.level-overrides.RESOURCE_NOT_FOUND=DEBUG</code></td></tr>
         <tr><td><code>guard4j.include-debug-info</code></td><td><code>false</code></td><td>adds exception class and
-          message to <code>data.debug</code> (development only)</td></tr>
+          message to <code>data.debug</code> (development only); not for failed input validation, whose messages can
+          repeat rejected values</td></tr>
         <tr><td><code>guard4j.include-stack-trace</code></td><td><code>false</code></td><td>adds the stack trace to
-          <code>data.debug</code> (development only)</td></tr>
+          <code>data.debug</code> (development only), under the same condition</td></tr>
       </tbody>
     </table>
 

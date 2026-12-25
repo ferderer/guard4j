@@ -26,7 +26,7 @@ Three interfaces in `dev.guard4j.spring.api`, each with a default that backs off
 | `ErrorLogger` | the log line | `LevelCategoryErrorLogger` |
 | `ErrorMetrics` | the counter | `MicrometerErrorMetrics`, with a `MeterRegistry`; otherwise there is no bean and nothing is counted |
 
-The error path itself (ADR-007) is not replaceable; it calls these beans and builds the response. The defaults and everything else in `dev.guard4j.spring.internal` can change in any release.
+The error path itself (ADR-007) is not replaceable; it calls these beans and builds the response. The defaults are not API (ADR-022).
 
 ### Options not chosen
 
@@ -36,5 +36,5 @@ The error path itself (ADR-007) is not replaceable; it calls these beans and bui
 ## Validation
 
 * Classification: **implemented**
-* Date: 2026-12-24
-* Evidence: the interfaces in `guard4j-spring/src/main/java/dev/guard4j/spring/api/`; the defaults with `@ConditionalOnMissingBean` in `Guard4jWebAutoConfiguration`; tests `MetricsBeansIT` and `ErrorPathTest.failingSpiBeansDoNotReplaceTheResponse` (which runs with beans of its own).
+* Date: 2026-12-25
+* Evidence: the interfaces in `guard4j-spring/src/main/java/dev/guard4j/spring/api/`; the defaults with `@ConditionalOnMissingBean` in `Guard4jWebAutoConfiguration`; tests `MetricsBeansIT` and `ErrorPathTest.failingSpiBeansDoNotReplaceTheResponse` (which runs with beans of its own), `ValidationEntryPointsTest.theResolverOfTheApplicationDecidesOnEveryPath`.

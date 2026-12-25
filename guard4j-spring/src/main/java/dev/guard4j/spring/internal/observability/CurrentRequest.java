@@ -6,13 +6,15 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * The current servlet request, if there is one. Events are also emitted by applications without a
- * web stack, so the servlet types are only loaded when they are present.
+ * The current servlet request; without one, every value is {@code null}. Events are also emitted by
+ * applications without a web stack, so the servlet types are only loaded when they are present.
  */
-final class CurrentRequest {
+class CurrentRequest {
 
     private static final boolean SERVLET = isPresent("jakarta.servlet.http.HttpServletRequest")
         && isPresent("org.springframework.web.context.request.ServletRequestAttributes");
+
+    private static final CurrentRequest NONE = new CurrentRequest();
 
     /** Request attribute: the thread on which the MDC holds the context of the request. */
     static final String CONTEXT_IN_MDC = CurrentRequest.class.getName() + ".contextInMdc";
@@ -20,38 +22,49 @@ final class CurrentRequest {
     private CurrentRequest() {
     }
 
+    /** The request bound to this thread; look it up once and ask it for every value. */
+    static CurrentRequest get() {
+        return SERVLET ? Servlet.current() : NONE;
+    }
+
     /** True behind the last {@link ContextMdcFilter}, on the thread that runs it. */
     static boolean contextIsInMdc() {
-        return attribute(CONTEXT_IN_MDC) == Thread.currentThread();
+        return get().attribute(CONTEXT_IN_MDC) == Thread.currentThread();
     }
 
-    static String header(String name) {
-        return SERVLET ? Servlet.header(name) : null;
+    String header(String name) {
+        return null;
     }
 
-    static Object attribute(String name) {
-        return SERVLET ? Servlet.attribute(name) : null;
+    Object attribute(String name) {
+        return null;
     }
 
     private static boolean isPresent(String type) {
         return ClassUtils.isPresent(type, CurrentRequest.class.getClassLoader());
     }
 
-    private static final class Servlet {
+    private static final class Servlet extends CurrentRequest {
 
-        static String header(String name) {
-            var request = request();
-            return request != null ? request.getHeader(name) : null;
+        private final HttpServletRequest request;
+
+        private Servlet(HttpServletRequest request) {
+            this.request = request;
         }
 
-        static Object attribute(String name) {
-            var request = request();
-            return request != null ? request.getAttribute(name) : null;
-        }
-
-        private static HttpServletRequest request() {
+        static CurrentRequest current() {
             return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes
-                ? attributes.getRequest() : null;
+                ? new Servlet(attributes.getRequest()) : NONE;
+        }
+
+        @Override
+        String header(String name) {
+            return request.getHeader(name);
+        }
+
+        @Override
+        Object attribute(String name) {
+            return request.getAttribute(name);
         }
     }
 }

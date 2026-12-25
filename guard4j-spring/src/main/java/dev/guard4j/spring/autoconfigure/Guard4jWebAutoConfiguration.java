@@ -52,13 +52,13 @@ public class Guard4jWebAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public ErrorResolver errorResolver() {
+    ErrorResolver errorResolver() {
         return new SpringErrorResolver();
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public ErrorLogger errorLogger(Guard4jProperties properties) {
+    ErrorLogger errorLogger(Guard4jProperties properties) {
         return new LevelCategoryErrorLogger(properties.levelOverrides());
     }
 
@@ -94,25 +94,25 @@ public class Guard4jWebAutoConfiguration {
 
     @Bean
     @ConditionalOnProperty(name = "guard4j.web.handle-spring-exceptions", havingValue = "true", matchIfMissing = true)
-    public Guard4jCatchAllExceptionHandler guard4jExceptionHandler(Guard4jErrorHandling handling, Guard4jProperties properties) {
+    Guard4jCatchAllExceptionHandler guard4jExceptionHandler(Guard4jErrorHandling handling, Guard4jProperties properties) {
         return new Guard4jCatchAllExceptionHandler(handling, properties.web().handlerOrder());
     }
 
     @Bean
     @ConditionalOnProperty(name = "guard4j.web.handle-spring-exceptions", havingValue = "false")
-    public Guard4jExceptionHandler guard4jExceptionHandlerWithoutCatchAll(Guard4jErrorHandling handling, Guard4jProperties properties) {
+    Guard4jExceptionHandler guard4jExceptionHandlerWithoutCatchAll(Guard4jErrorHandling handling, Guard4jProperties properties) {
         return new Guard4jExceptionHandler(handling, properties.web().handlerOrder());
     }
 
     @Bean
-    public Guard4jErrorController guard4jErrorController(Guard4jErrorHandling handling) {
+    Guard4jErrorController guard4jErrorController(Guard4jErrorHandling handling) {
         return new Guard4jErrorController(handling);
     }
 
     // ─── Error Pages ──────────────────────────────────────────────────────────
 
     @Bean
-    public ErrorPageRegistrar guard4jErrorPageRegistrar() {
+    ErrorPageRegistrar guard4jErrorPageRegistrar() {
         return registry -> registry.addErrorPages(new ErrorPage("/error"));
     }
 

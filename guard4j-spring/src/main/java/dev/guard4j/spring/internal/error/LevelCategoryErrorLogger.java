@@ -15,11 +15,13 @@ import java.util.Map;
 
 /**
  * Default {@link ErrorLogger}: one line at the severity that {@link SeverityOverrides} gives the
- * error. If that level is disabled, neither request nor cause is read.
+ * error. If that level is disabled, neither request nor cause is read. The logger has a fixed name, not
+ * that of this class: applications configure it (ADR-022).
  *
  * <ul>
  *   <li>every line: status, error name, method, path and the type of the exception, then what a
- *       {@link Guard4jException} exposes and its log context, each as {@code key=value}</li>
+ *       {@link Guard4jException} exposes and its log context, each as {@code key=value}; for a
+ *       {@code ConstraintViolationException} the full paths of its violations</li>
  *   <li>{@code TRACE}, {@code DEBUG}, {@code INFO}: nothing more</li>
  *   <li>{@code WARN}: for {@code Category.EXTERNAL}, {@code SYSTEM} and {@code INTERNAL} also the
  *       message of the cause</li>
@@ -33,9 +35,7 @@ import java.util.Map;
  */
 public class LevelCategoryErrorLogger implements ErrorLogger {
 
-    static final String VIOLATION_PATHS = LevelCategoryErrorLogger.class.getName() + ".violationPaths";
-
-    private static final Logger log = LoggerFactory.getLogger(LevelCategoryErrorLogger.class);
+    private static final Logger log = LoggerFactory.getLogger("dev.guard4j.errors");
 
     private final SeverityOverrides severities;
 
@@ -60,9 +60,9 @@ public class LevelCategoryErrorLogger implements ErrorLogger {
 
         var withCause = cause != null && shouldIncludeCause(error, severity);
         var detail = typeOf(cause);
-        var paths = request.getAttribute(VIOLATION_PATHS);
-        if (paths != null) {
-            detail += " " + paths;
+        if (ValidationErrors.isConstraintViolation(cause)) {
+            var paths = ConstraintViolations.paths(cause);
+            detail += paths.isEmpty() ? "" : " " + paths;
         }
         if (cause instanceof Guard4jException g) {
             detail += context(g);

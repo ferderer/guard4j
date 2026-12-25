@@ -105,14 +105,17 @@ public class ContextMdcFilter implements Filter {
         if (unbound) {
             RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
         }
-        var added = new ArrayList<String>();
+        var added = List.<String>of();
         try {
-            extractor.extractContext().forEach((key, value) -> {
-                if (value != null && MDC.get(key) == null) {
-                    MDC.put(key, value);
-                    added.add(key);
+            for (var entry : extractor.extractContext().entrySet()) {
+                if (entry.getValue() != null && MDC.get(entry.getKey()) == null) {
+                    if (added.isEmpty()) {
+                        added = new ArrayList<>();
+                    }
+                    MDC.put(entry.getKey(), entry.getValue());
+                    added.add(entry.getKey());
                 }
-            });
+            }
         } catch (RuntimeException e) {
             log.debug("Could not extract the request context", e);
         } finally {

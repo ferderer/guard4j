@@ -10,7 +10,8 @@ import java.util.Map;
  * the exception class and message, {@code guard4j.include-stack-trace} the stack trace, both
  * under {@code data.debug}. Both default to false; never enable them in production.
  *
- * <p>Only responses for exceptions get debug info, not direct HTTP errors or validation errors.
+ * <p>Only responses for exceptions get debug info. Failed input validation gets none: the messages of its
+ * exceptions can repeat the rejected values, which are never sent back (ADR-008).
  */
 public record DebugInfo(boolean includeException, boolean includeStackTrace) {
 
