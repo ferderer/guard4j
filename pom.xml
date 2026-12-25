@@ -21,6 +21,7 @@
     <modules>
         <module>guard4j-api</module>
         <module>guard4j-spring</module>
+        <module>guard4j-archunit</module>
     </modules>
 
     <build>
