@@ -1,0 +1,28 @@
+# Serves public/ at http://localhost:8080 for a look at the website before a release.
+# Production config comes from the VPS role static_sites; this keeps only what the pages rely on:
+# clean URLs (/errors -> errors.html) and the 404 page.
+services:
+  site:
+    image: cgr.dev/chainguard/nginx:latest
+    ports: ["127.0.0.1:8080:80"]
+    volumes:
+      - ./public:/usr/share/nginx/html:ro
+    configs:
+      - source: site
+        target: /etc/nginx/conf.d/default.conf
+
+configs:
+  site:
+    content: |
+      server {
+          listen 80;
+          root /usr/share/nginx/html;
+          charset utf-8;
+          location / {
+              try_files $$uri $$uri/ $$uri.html =404;
+          }
+          error_page 404 /404.html;
+          location = /404.html {
+              internal;
+          }
+      }

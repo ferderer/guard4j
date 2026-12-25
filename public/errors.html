@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Errors — Guard4j</title>
+  <meta name="description" content="Define errors as enums with an HTTP status, a category and a severity, throw them, and get the same response body for every exception.">
+  <link rel="canonical" href="https://guard4j.dev/errors">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://guard4j.dev/errors">
+  <meta property="og:site_name" content="Guard4j">
+  <meta property="og:title" content="Errors — Guard4j">
+  <meta property="og:description" content="Define errors as enums with an HTTP status, a category and a severity, throw them, and get the same response body for every exception.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header>
+    <nav>
+      <a href="/">guard4j</a>
+      <a href="/errors" aria-current="page">Errors</a>
+      <a href="/events">Events</a>
+      <a href="/observability">Observability</a>
+      <a href="/configuration">Configuration</a>
+      <a href="https://github.com/ferderer/guard4j">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <g4j-label>Guide</g4j-label>
+    <h1>Errors</h1>
+    <p>An error in Guard4j is an enum constant. Its dimensions decide the HTTP status, whether a retry makes sense
+      and how loud the log line is. Your code throws it, and the Spring Boot starter turns every exception into the
+      same response body.</p>
+
+    <h2 id="dimensions">Dimensions</h2>
+    <p>Each dimension is an interface of its own. An enum implements only the ones it needs.</p>
+    <table>
+      <thead>
+        <tr><th>Interface</th><th>Methods</th><th>Purpose</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>Guard4jError</code></td><td><code>name()</code>, <code>message()</code>, <code>code()</code></td><td>identifies the error; every error has it</td></tr>
+        <tr><td><code>WebError</code></td><td><code>httpStatus()</code></td><td>the HTTP status; extends <code>Guard4jError</code></td></tr>
+        <tr><td><code>Categorizable</code></td><td><code>category()</code>, <code>isRetryable()</code></td><td>the kind of failure and whether a retry makes sense</td></tr>
+        <tr><td><code>Severable</code></td><td><code>severity()</code></td><td>the level of the log line</td></tr>
+      </tbody>
+    </table>
+    <pre><code>// web application, the usual case
+implements WebError, Categorizable, Severable
+
+// batch or CLI without HTTP
+implements Guard4jError, Categorizable, Severable</code></pre>
+    <p><code>code()</code> is derived from the name (<code>ORDER_NOT_FOUND</code> → <code>order-not-found</code>),
+      <code>isRetryable()</code> from the category. Dimensions your application adds through interfaces of its own
+      appear in the <a href="#response">response</a>.</p>
+
+    <h2 id="defining">Defining errors</h2>
+    <p>Each bounded context defines its domain errors in an enum of its own. Technical errors are defined once, for
+      the whole platform: the order context throws <code>OrderError.ORDER_ALREADY_SHIPPED</code> for a business rule and
+      <code>CoreError.DATABASE_UNAVAILABLE</code> when the database is briefly gone.</p>
+    <p>Four decisions per error:</p>
+    <table>
+      <thead>
+        <tr><th>Question</th><th>Answer</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>HTTP status</td><td>what the client has to know: 404, 409, 422, 503, …</td></tr>
+        <tr><td>Message</td><td>short and specific, readable by the client; it is not translated</td></tr>
+        <tr><td>Severity</td><td><code>INFO</code> happens in normal operation, <code>WARN</code> should not happen often, <code>ERROR</code> something is broken</td></tr>
+        <tr><td>Category</td><td>see <a href="#categories">categories</a></td></tr>
+      </tbody>
+    </table>
+    <pre><code>public enum OrderError implements WebError, Categorizable, Severable {
+
+    ORDER_NOT_FOUND(HttpStatus.NOT_FOUND,
+        "Order not found", Severity.INFO, Category.BUSINESS),
+
+    ORDER_ALREADY_SHIPPED(HttpStatus.CONFLICT,
+        "Order has already been shipped", Severity.WARN, Category.BUSINESS);
+
+    private final HttpStatus httpStatus;
+    private final String message;
+    private final Severity severity;
+    private final Category category;
+
+    OrderError(HttpStatus httpStatus, String message,
+               Severity severity, Category category) {
+        this.httpStatus = httpStatus;
+        this.message = message;
+        this.severity = severity;
+        this.category = category;
+    }
+
+    @Override public HttpStatus httpStatus() { return httpStatus; }
+    @Override public String message() { return message; }
+    @Override public Severity severity() { return severity; }
+    @Override public Category category() { return category; }
+}</code></pre>
+
+    <h3 id="categories">Categories</h3>
+    <table>
+      <thead>
+        <tr><th>Category</th><th>Retryable</th><th>Typical errors</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>BUSINESS</code></td><td>no</td><td>not found, conflict, rule violated</td></tr>
+        <tr><td><code>VALIDATION</code></td><td>no</td><td>invalid input, missing field</td></tr>
+        <tr><td><code>SECURITY</code></td><td>no</td><td>not authenticated, access denied</td></tr>
+        <tr><td><code>SYSTEM</code></td><td>yes</td><td>database connection lost, overload</td></tr>
+        <tr><td><code>INTERNAL</code></td><td>no</td><td>a bug, a configuration error, something not implemented</td></tr>
+        <tr><td><code>EXTERNAL</code></td><td>yes</td><td>a remote service times out or is unavailable</td></tr>
+      </tbody>
+    </table>
+    <p><code>SYSTEM</code> is only for transient failures of the infrastructure. What a retry cannot fix is
+      <code>INTERNAL</code>.</p>
+
+    <h3 id="severities">Severities</h3>
+    <table>
+      <thead>
+        <tr><th>Severity</th><th>Alerting</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>TRACE</code>, <code>DEBUG</code></td><td>none</td></tr>
+        <tr><td><code>INFO</code></td><td>none</td></tr>
+        <tr><td><code>WARN</code></td><td>look at it during working hours</td></tr>
+        <tr><td><code>ERROR</code></td><td>immediate attention</td></tr>
+        <tr><td><code>FATAL</code></td><td>immediately, around the clock</td></tr>
+      </tbody>
+    </table>
+    <p>An application can change the level of an error's log line without touching the enum:
+      <a href="/configuration#general"><code>guard4j.level-overrides</code></a>.</p>
+
+    <h2 id="throwing">Throwing</h2>
+    <pre><code>throw new Guard4jException(OrderError.ORDER_NOT_FOUND);
+
+throw new Guard4jException(OrderError.ORDER_NOT_FOUND)
+    .expose("orderId", orderId);
+
+throw new Guard4jException(CoreError.DATABASE_UNAVAILABLE, ex)
+    .log("query", "findBySlug");
+
+throw new Guard4jException(CoreError.VALIDATION_FAILED)
+    .field("NotBlank", "email");</code></pre>
+    <p>Context has two channels, and every call decides which one:</p>
+    <ul>
+      <li><code>expose(key, value)</code> is sent to the client as <code>data</code>. It takes only strings, numbers,
+        booleans, enums, records and collections of these; entities, exceptions and maps do not compile, and a
+        collection with another element throws <code>IllegalArgumentException</code> where it is passed.</li>
+      <li><code>log(key, value)</code> goes only into the <a href="/observability#logging">error's log line</a>.</li>
+      <li><code>field(code, path)</code> adds to <code>fields</code>, as a failed <code>@Valid</code> does.</li>
+    </ul>
+    <p>Code that validates an object itself, for example the claims of a token, turns the violations into fields
+      with the same paths Guard4j uses:</p>
+    <pre><code>var violations = validator.validate(claims);
+if (!violations.isEmpty()) {
+    var error = new Guard4jException(CoreError.VALIDATION_FAILED);
+    FieldErrors.of(violations).forEach(field -&gt; error.field(field.code(), field.path()));
+    throw error;
+}</code></pre>
+    <p>An application can derive an exception of its own from <code>Guard4jException</code>, for example to catch it by
+      type. A subclass adds constructors; the channels are the same.</p>
+    <p role="note">Exception messages, request paths, configuration and the statuses of other systems never go to
+      <code>expose</code>: they belong in <code>log</code>, or nowhere.</p>
+    <p>Context goes into the exception, not into the message. A <code>Guard4jException</code> keeps its error
+      whatever its cause is, and its <code>toString()</code> shows only error and message.</p>
+
+    <h3 id="rules">Rules for your application</h3>
+    <p>What belongs in which channel is written as <a
+        href="https://github.com/ferderer/guard4j/blob/main/docs/guide/claude-md-block.md">rules for an application's
+        <code>CLAUDE.md</code></a> (German). <code>guard4j-archunit</code> checks the rules a class file shows: errors
+      are enums named <code>*Error</code>, only <code>Guard4jException</code> and its subclasses carry one, no method exposes an
+      exception message, and code that handles confidential data passes no cause.</p>
+    <pre><code>&lt;dependency&gt;
+    &lt;groupId&gt;dev.guard4j&lt;/groupId&gt;
+    &lt;artifactId&gt;guard4j-archunit&lt;/artifactId&gt;
+    &lt;version&gt;1.0.0&lt;/version&gt;
+    &lt;scope&gt;test&lt;/scope&gt;
+&lt;/dependency&gt;</code></pre>
+    <pre><code>@AnalyzeClasses(packages = "com.example")
+class Guard4jRulesTest {
+    @ArchTest static final ArchRule guard4j = Guard4jRules.all();
+    @ArchTest static final ArchRule ki = Guard4jRules.noCauseIn("com.example.ki..");
+}</code></pre>
+
+    <h2 id="response">The response</h2>
+    <pre><code>{
+  "timestamp": 1757259045123,
+  "status": 404,
+  "error": {
+    "name": "ORDER_NOT_FOUND",
+    "code": "order-not-found",
+    "message": "Order not found",
+    "category": "BUSINESS",
+    "retryable": false
+  },
+  "data": { "orderId": "abc-123" },
+  "fields": []
+}</code></pre>
+    <ul>
+      <li>The body is the same whether a controller throws or a filter's exception and a <code>sendError</code> reach
+        the servlet error page <code>/error</code>.</li>
+      <li><code>error</code> is the enum with the dimensions a client acts on: <code>category</code>,
+        <code>retryable</code> and those your application adds. The severity is only for the log line, and the HTTP
+        status is <code>status</code>. <code>error.name</code> is part of your API.</li>
+      <li><code>timestamp</code> is milliseconds since the epoch, a number whatever your application configures for
+        dates.</li>
+      <li><code>data</code> is always an object and <code>fields</code> always an array, empty rather than
+        <code>null</code>.</li>
+      <li><code>fields</code> lists the invalid fields of a failed input validation or of <code>field()</code>, each with
+        <code>code</code> (the constraint, such as <code>NotBlank</code>) and <code>path</code>. The rejected value is
+        never sent back.</li>
+      <li>A <code>path</code> names the value as the client sent it: <code>email</code>, <code>urls[0]</code>,
+        <code>candidates[2].url</code>, <code>aiParts[key]</code>, <code>tags[]</code> for an element of a set,
+        <code>[1].url</code> inside a list sent as the body, empty for a constraint on the whole object. Inside an object
+        it starts at the object, also for a <code>@Validated</code> method parameter.</li>
+      <li>The request path is only logged.</li>
+      <li>The response is JSON, unless the application has a message converter for <code>ErrorResponse</code> that
+        matches the <code>Accept</code> header, for example an HTML error page for browsers.</li>
+    </ul>
+    <p>Statuses an application can rely on:</p>
+    <ul>
+      <li>Failed input validation (<code>@Valid</code>, <code>@Validated</code>) answers 422, a request that cannot be
+        read answers 400. A violation that concerns no parameter, such as an invalid return value or an object your
+        code validated itself, is an internal failure (500).</li>
+      <li>Exceptions that carry a status, such as a <code>ResponseStatusException</code> or a class annotated with
+        <code>@ResponseStatus</code>, keep it and their headers, such as <code>Allow</code>.</li>
+      <li>Such a status, or one set with <code>sendError</code>, is answered with the general error for it: 409 as
+        <code>RESOURCE_CONFLICT</code>, 410 as <code>RESOURCE_GONE</code>. Without a general error it is
+        <code>HTTP_&lt;status&gt;</code>, such as <code>HTTP_422</code>; the status never changes.</li>
+      <li>Access denied for a user who is not logged in is left to Spring Security, which asks for a login.</li>
+    </ul>
+
+    <h2 id="codes">Error names</h2>
+    <p><code>CoreError</code> holds what has a meaning beyond the framework. Your code throws these, and the starter
+      maps exceptions to them where they mean the same.</p>
+    <table>
+      <thead>
+        <tr><th>Status</th><th>Error names</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>401</td><td><code>AUTHENTICATION_REQUIRED</code>, <code>INVALID_CREDENTIALS</code>, <code>TOKEN_EXPIRED</code></td></tr>
+        <tr><td>403</td><td><code>ACCESS_DENIED</code></td></tr>
+        <tr><td>404</td><td><code>RESOURCE_NOT_FOUND</code></td></tr>
+        <tr><td>409</td><td><code>RESOURCE_ALREADY_EXISTS</code>, <code>RESOURCE_CONFLICT</code></td></tr>
+        <tr><td>410</td><td><code>RESOURCE_GONE</code></td></tr>
+        <tr><td>422</td><td><code>VALIDATION_FAILED</code>, <code>BUSINESS_RULE_VIOLATION</code>, <code>OPERATION_NOT_ALLOWED</code></td></tr>
+        <tr><td>429</td><td><code>RATE_LIMIT_EXCEEDED</code>, <code>QUOTA_EXCEEDED</code></td></tr>
+        <tr><td>500</td><td><code>INTERNAL_ERROR</code>, <code>CONFIGURATION_ERROR</code></td></tr>
+        <tr><td>502</td><td><code>EXTERNAL_SERVICE_ERROR</code></td></tr>
+        <tr><td>503</td><td><code>DATABASE_UNAVAILABLE</code>, <code>EXTERNAL_SERVICE_UNAVAILABLE</code></td></tr>
+        <tr><td>504</td><td><code>EXTERNAL_SERVICE_TIMEOUT</code></td></tr>
+      </tbody>
+    </table>
+    <p><code>SpringError</code> holds what exists only through Spring or HTTP. A missing route is
+      <code>ENDPOINT_NOT_FOUND</code>; any other 404, also of a <code>ResponseStatusException</code> or <code>sendError</code>, is
+      <code>RESOURCE_NOT_FOUND</code>. A wrong password, an unknown user and a locked, disabled or expired account all
+      answer <code>INVALID_CREDENTIALS</code>, so nobody can find out which accounts exist.</p>
+    <p>A JWT that has expired and is otherwise valid answers <code>TOKEN_EXPIRED</code>: the client can refresh it. Any
+      other rejected token, such as one with a wrong signature, answers <code>INVALID_CREDENTIALS</code>: the user has
+      to log in again. By default Spring Security answers a rejected bearer token itself, with 401 and no body. For
+      Guard4j's response, let the entry point pass the exception on, and set it with
+      <code>oauth2ResourceServer(o -&gt; o.authenticationEntryPoint(…))</code>:</p>
+    <pre><code>@Bean
+AuthenticationEntryPoint entryPoint(
+        @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
+    return (request, response, ex) -&gt; resolver.resolveException(request, response, null, ex);
+}</code></pre>
+    <table>
+      <thead>
+        <tr><th>Status</th><th>Error names</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>400</td><td><code>BAD_REQUEST</code>, <code>PASSWORD_POLICY</code>, <code>MESSAGE_NOT_READABLE</code>, <code>MISSING_PARAMETER</code>, <code>TYPE_MISMATCH</code>, <code>BINDING_ERROR</code></td></tr>
+        <tr><td>401</td><td><code>CREDENTIALS_EXPIRED</code>, <code>COMPROMISED_PASSWORD</code></td></tr>
+        <tr><td>403</td><td><code>CSRF_ERROR</code></td></tr>
+        <tr><td>404</td><td><code>ENDPOINT_NOT_FOUND</code></td></tr>
+        <tr><td>405</td><td><code>METHOD_NOT_ALLOWED</code></td></tr>
+        <tr><td>406</td><td><code>NOT_ACCEPTABLE</code></td></tr>
+        <tr><td>413</td><td><code>PAYLOAD_TOO_LARGE</code></td></tr>
+        <tr><td>415</td><td><code>UNSUPPORTED_MEDIA_TYPE</code></td></tr>
+        <tr><td>501</td><td><code>NOT_IMPLEMENTED</code></td></tr>
+        <tr><td>503</td><td><code>SERVICE_UNAVAILABLE</code></td></tr>
+      </tbody>
+    </table>
+    <p>Names are only ever added. <code>IllegalArgumentException</code>, <code>IllegalStateException</code> and other
+      generic exceptions of the JDK answer 500: a client error is thrown as <code>Guard4jException</code>.</p>
+
+    <h2 id="logging">Log line and counter</h2>
+    <p>A handled error is one log line and one count of <code>guard4j.http.errors</code>, not an event. What the
+      line contains is described under <a href="/observability#logging">observability</a>.</p>
+
+    <h2 id="replacing">Replacing parts</h2>
+    <p>Three parts of the error handling are beans. Register one of your own to replace the default:</p>
+    <table>
+      <thead>
+        <tr><th>Bean</th><th>Does</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>ErrorResolver</code></td><td>exception → error</td></tr>
+        <tr><td><code>ErrorLogger</code></td><td>the log line</td></tr>
+        <tr><td><code>ErrorMetrics</code></td><td>the counter</td></tr>
+      </tbody>
+    </table>
+    <p>A failing logger or metrics bean does not replace the response. The structure of the response is fixed.</p>
+  </main>
+
+  <footer>
+    <nav>
+      <span>Apache License 2.0</span>
+      <a href="https://github.com/ferderer/guard4j/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/ferderer/guard4j/blob/main/docs/ADRs.md">Decisions</a>
+    </nav>
+  </footer>
+</body>
+</html>

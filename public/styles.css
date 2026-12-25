@@ -1,53 +1,33 @@
-/* Outside /_/: nginx caches /_/ for a year, and this file changes with the page. */
-
-@font-face {
-  font-family: 'Lora';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/_/fonts/lora-latin-400-normal.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Lora';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/_/fonts/lora-latin-400-italic.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Lora';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/_/fonts/lora-latin-700-normal.woff2') format('woff2');
-}
+/* Outside /_/: nginx caches /_/ for a year, and this file changes with the pages. */
 
 :root {
+  color-scheme: light;
+
   /* Backgrounds */
-  --background: #FAFAFA;
-  --code-bg: rgb(0 0 0 / 0.05);
-  --navbar: #1A1A1A;
+  --background: #faf8f4;
+  --background-light: #fffefb;
+  --code-bg: #f3ede1;
 
   /* Borders */
-  --border-color: rgb(0 0 0 / 0.14);
-  --border: 1px solid var(--border-color);
+  --separator: rgb(26 26 26 / 0.14);
+  --border-thin: 1px solid var(--separator);
+  --border-thick: 2px solid var(--primary);
   --radius: 2px;
 
   /* Interactive colors */
-  --primary: #B5442A;
-  --active: #8E3420;
+  --primary: #9c3a1b;
+  --active: #7d2d14;
 
   /* Text */
-  --text: #1A1A1A;
-  --muted: #5C5C5C;
-  --light: #FAFAFA;
+  --text: #1a1a1a;
+  --muted: #66625b;
 
   /* Fonts */
-  --serif: 'Lora', Georgia, serif;
-  --mono: 'Courier New', Courier, monospace;
+  --font: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Charis SIL', 'Noto Serif', serif;
+  --font-ui: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
 
   /* Widths */
-  --content: 42rem;
+  --content: 46rem;
   --frame: 72rem;
 
   /* Spacing */
@@ -62,6 +42,10 @@ html {
   box-sizing: border-box;
   font-size: 100%;
   -webkit-text-size-adjust: 100%;
+
+  @media (prefers-reduced-motion: no-preference) {
+    scroll-behavior: smooth;
+  }
 }
 
 *, *::before, *::after {
@@ -73,23 +57,20 @@ body {
   color: var(--text);
   display: flex;
   flex-direction: column;
-  font-family: var(--serif);
+  font-family: var(--font);
   font-size: 1.0625rem;
-  line-height: 1.6;
+  line-height: 1.55;
   margin: 0;
   min-height: 100vh;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
 a {
   color: var(--primary);
-  text-decoration: none;
 
   &:hover {
     color: var(--active);
-    text-decoration: underline;
   }
 
   &:focus-visible {
@@ -99,17 +80,37 @@ a {
   }
 }
 
-h1, h2 {
-  line-height: 1.25;
+h1, h2, h3 {
+  font-weight: 400;
+  line-height: 1.2;
   margin: var(--xl) 0 0;
 }
 
-p, pre {
+h1 {
+  font-size: clamp(2rem, 1.6rem + 1.6vw, 2.75rem);
+  font-style: italic;
+}
+
+h2 {
+  font-size: 1.625rem;
+  margin-top: var(--xxl);
+}
+
+h3 {
+  font-size: 1.25rem;
+}
+
+p, ul, ol, table, pre {
   margin: var(--lg) 0 0;
 }
 
-body > header {
-  background: var(--navbar);
+li + li {
+  margin-top: var(--xs);
+}
+
+body > header, footer {
+  font-family: var(--font-ui);
+  font-size: 0.875rem;
 
   nav {
     align-items: baseline;
@@ -123,24 +124,25 @@ body > header {
     @media (min-width: 40rem) {
       column-gap: var(--xl);
     }
+  }
 
-    a {
-      color: var(--light);
+  a {
+    color: var(--muted);
+    text-decoration: none;
 
-      &:hover {
-        color: var(--light);
-      }
-
-      &:focus-visible {
-        outline-color: var(--light);
-      }
-
-      &:first-child {
-        font-family: var(--mono);
-        font-weight: 700;
-        margin-right: auto;
-      }
+    &:hover, &[aria-current="page"] {
+      color: var(--primary);
     }
+  }
+}
+
+body > header {
+  border-bottom: var(--border-thin);
+
+  a:first-child {
+    color: var(--text);
+    font-weight: 700;
+    margin-right: auto;
   }
 }
 
@@ -149,6 +151,25 @@ main {
   margin: 0 auto;
   padding-bottom: var(--xxl);
   width: clamp(20rem, 100% - var(--xl), var(--content));
+
+  > h1:first-child {
+    margin-top: var(--xxl);
+  }
+}
+
+/* Mono label above the title of a page */
+g4j-label {
+  color: var(--muted);
+  display: block;
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  margin-top: var(--xxl);
+  text-transform: uppercase;
+
+  + h1 {
+    margin-top: var(--md);
+  }
 }
 
 g4j-hero {
@@ -156,7 +177,7 @@ g4j-hero {
   margin-top: var(--xxl);
 
   h1 {
-    font-size: 2.5rem;
+    font-size: clamp(2.5rem, 2rem + 2vw, 3.5rem);
     margin: 0;
   }
 
@@ -168,45 +189,71 @@ g4j-hero {
   }
 }
 
-section {
-  margin-top: var(--xxl);
+code, pre {
+  font-family: var(--font-ui);
+  font-size: 0.85em;
+}
 
-  > h2 {
-    border-bottom: var(--border);
-    color: var(--muted);
-    font-size: 1rem;
-    letter-spacing: 0.05em;
-    margin: 0;
-    padding-bottom: var(--md);
-    text-transform: uppercase;
-  }
+code {
+  background: var(--code-bg);
+  border-radius: var(--radius);
+  padding: 0.1em 0.3em;
 }
 
 pre {
   background: var(--code-bg);
-  border-radius: var(--radius);
-  font-family: var(--mono);
-  font-size: 0.9em;
-  line-height: 1.4;
+  border-left: var(--border-thick);
+  line-height: 1.45;
   overflow-x: auto;
   padding: var(--lg);
+
+  code {
+    background: none;
+    font-size: inherit;
+    padding: 0;
+  }
+}
+
+table {
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  width: 100%;
+
+  @media (max-width: 40rem) {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+th, td {
+  padding: var(--md);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  border-bottom: var(--border-thin);
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+td {
+  border-top: var(--border-thin);
+}
+
+[role="note"] {
+  border-left: var(--border-thick);
+  padding-left: var(--lg);
 }
 
 footer {
-  border-top: var(--border);
+  border-top: var(--border-thin);
   color: var(--muted);
-  font-size: 0.875rem;
 
-  nav {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--md) var(--lg);
-    margin: 0 auto;
-    padding: var(--lg) 0;
-    width: clamp(20rem, 100% - var(--xl), var(--frame));
-
-    span {
-      margin-right: auto;
-    }
+  span {
+    margin-right: auto;
   }
 }

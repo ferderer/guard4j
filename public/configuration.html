@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Configuration — Guard4j</title>
+  <meta name="description" content="All guard4j.* properties of the Spring Boot starter.">
+  <link rel="canonical" href="https://guard4j.dev/configuration">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://guard4j.dev/configuration">
+  <meta property="og:site_name" content="Guard4j">
+  <meta property="og:title" content="Configuration — Guard4j">
+  <meta property="og:description" content="All guard4j.* properties of the Spring Boot starter.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header>
+    <nav>
+      <a href="/">guard4j</a>
+      <a href="/errors">Errors</a>
+      <a href="/events">Events</a>
+      <a href="/observability">Observability</a>
+      <a href="/configuration" aria-current="page">Configuration</a>
+      <a href="https://github.com/ferderer/guard4j">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <g4j-label>Reference</g4j-label>
+    <h1>Configuration</h1>
+    <p>All properties of the Spring Boot starter. None is needed to start.</p>
+
+    <h2 id="general">General</h2>
+    <table>
+      <thead>
+        <tr><th>Property</th><th>Default</th><th>Effect</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>guard4j.enabled</code></td><td><code>true</code></td><td>everything on or off</td></tr>
+        <tr><td><code>guard4j.level-overrides.&lt;ERROR_NAME&gt;</code></td><td>–</td><td>level of the error's log line,
+          e.g. <code>guard4j.level-overrides.RESOURCE_NOT_FOUND=DEBUG</code></td></tr>
+        <tr><td><code>guard4j.include-debug-info</code></td><td><code>false</code></td><td>adds exception class and
+          message to <code>data.debug</code> (development only)</td></tr>
+        <tr><td><code>guard4j.include-stack-trace</code></td><td><code>false</code></td><td>adds the stack trace to
+          <code>data.debug</code> (development only)</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="web">Error handling</h2>
+    <table>
+      <thead>
+        <tr><th>Property</th><th>Default</th><th>Effect</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>guard4j.web.enabled</code></td><td><code>true</code></td><td><code>false</code>: no error
+          handling, Spring Boot's own applies</td></tr>
+        <tr><td><code>guard4j.web.handler-order</code></td><td><code>-100</code></td><td>order of Guard4j's
+          <code>@RestControllerAdvice</code>; a higher value lets your own advices go first</td></tr>
+        <tr><td><code>guard4j.web.handle-spring-exceptions</code></td><td><code>true</code></td><td><code>false</code>:
+          Guard4j's advice handles only <code>Guard4jException</code> and validation errors; everything else goes to
+          your handlers and Spring's resolvers first, and what ends on <code>/error</code> is still rendered by
+          Guard4j</td></tr>
+      </tbody>
+    </table>
+    <p>The error page is <code>/error</code>; <code>spring.web.error.path</code> does not move it.</p>
+
+    <h2 id="observability">Observability</h2>
+    <table>
+      <thead>
+        <tr><th>Property</th><th>Default</th><th>Effect</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>guard4j.observability.enabled</code></td><td><code>true</code></td><td><code>false</code>: emitted
+          events are dropped, no request context in the MDC</td></tr>
+        <tr><td><code>guard4j.observability.context.enabled</code></td><td><code>true</code></td><td>put the request
+          context into the MDC</td></tr>
+        <tr><td><code>guard4j.observability.context.custom-fields[n].name</code>, <code>.source</code>,
+          <code>.key</code></td><td>–</td><td>a further value from the <code>mdc</code>, a request <code>header</code>
+          or a request <code>attribute</code></td></tr>
+      </tbody>
+    </table>
+    <pre><code>guard4j:
+  observability:
+    context:
+      custom-fields:
+        - name: tenantId
+          source: header
+          key: X-Tenant</code></pre>
+    <p>What these switch is described under <a href="/observability">observability</a>, also how to
+      <a href="/observability#switch-off">switch the meters off</a>.</p>
+  </main>
+
+  <footer>
+    <nav>
+      <span>Apache License 2.0</span>
+      <a href="https://github.com/ferderer/guard4j/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/ferderer/guard4j/blob/main/docs/ADRs.md">Decisions</a>
+    </nav>
+  </footer>
+</body>
+</html>

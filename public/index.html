@@ -4,25 +4,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Guard4j — error handling and observability for Java</title>
-  <meta name="description" content="Type-safe error enums, one error response for every exception, and business events that become Micrometer metrics and structured logs. A small core plus a Spring Boot starter.">
+  <meta name="description" content="Type-safe error enums, one error response for every exception, and business events that become structured logs and Micrometer metrics. A small core plus a Spring Boot starter.">
   <link rel="canonical" href="https://guard4j.dev/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://guard4j.dev/">
   <meta property="og:site_name" content="Guard4j">
   <meta property="og:title" content="Guard4j — error handling and observability for Java">
-  <meta property="og:description" content="Type-safe error enums, one error response for every exception, and business events that become Micrometer metrics and structured logs.">
-  <meta property="og:locale" content="en_US">
+  <meta property="og:description" content="Type-safe error enums, one error response for every exception, and business events that become structured logs and Micrometer metrics. A small core plus a Spring Boot starter.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="/_/fonts/lora-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <header>
     <nav>
       <a href="/">guard4j</a>
-      <a href="https://github.com/ferderer/guard4j#readme">Documentation</a>
-      <a href="https://github.com/ferderer/guard4j/blob/main/docs/ADRs.md">Decisions</a>
-      <a href="https://github.com/ferderer/guard4j/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="/errors">Errors</a>
+      <a href="/events">Events</a>
+      <a href="/observability">Observability</a>
+      <a href="/configuration">Configuration</a>
       <a href="https://github.com/ferderer/guard4j">GitHub</a>
     </nav>
   </header>
@@ -33,70 +32,111 @@
       <p>Events describe what happens in your domain, not how you measure it.</p>
     </g4j-hero>
 
-    <p>Production-grade error handling and observability for Java applications: a small framework-agnostic core
-      without runtime dependencies, plus a Spring Boot starter.</p>
+    <p>Error handling and observability for Java applications: a small framework-agnostic core without runtime
+      dependencies, plus a Spring Boot starter.</p>
 
-    <section>
-      <h2>Errors</h2>
-      <p>Errors are type-safe enums that implement only the dimensions they need: the HTTP status, a category that
-        decides whether a retry makes sense, and a severity for the log level. Context goes into the exception:</p>
-      <pre><code>throw new Guard4jException(CoreError.BUSINESS_RULE_VIOLATION)
-    .with("rule", "DAILY_TRANSFER_LIMIT")
-    .with("limit", 10000)
-    .with("attempted", 15000);</code></pre>
-      <p>Every exception gets the same response body, whether a controller throws it or it reaches the servlet
-        error page. Each handled error is one log line and one counter.</p>
-      <pre><code>{
-  "timestamp": 1794154387276,
+    <h2 id="features">Features</h2>
+    <ul>
+      <li>Errors are enums that carry only the dimensions they need: HTTP status, category, severity.</li>
+      <li>One response body for every exception, thrown in a controller or ending on the servlet error page.</li>
+      <li>Spring MVC, validation, persistence and all Spring Security exceptions mapped to stable error names.</li>
+      <li>Context for the client and context for the log line are two separate channels.</li>
+      <li>One log line and one counter per handled error.</li>
+      <li>Business events as records: one call writes a structured log line and counts the event.</li>
+      <li>Trace, user and correlation ID in the MDC of every log line of a request.</li>
+      <li>Micrometer, Bean Validation and Spring Security stay optional.</li>
+      <li>Architecture rules for your tests check how your application uses Guard4j.</li>
+    </ul>
+
+    <h2 id="getting-started">Getting started</h2>
+    <p>Guard4j needs Java 21 and Spring Boot 4.1 or newer. Add the starter:</p>
+    <pre><code>&lt;dependency&gt;
+    &lt;groupId&gt;dev.guard4j&lt;/groupId&gt;
+    &lt;artifactId&gt;guard4j-spring-boot-starter&lt;/artifactId&gt;
+    &lt;version&gt;1.0.0&lt;/version&gt;
+&lt;/dependency&gt;</code></pre>
+    <p>The starter brings only <code>guard4j-api</code> and uses what your application already has: error handling
+      needs <code>spring-boot-starter-webmvc</code>, events work without a web stack, and metrics need a
+      <code>MeterRegistry</code>, for example from <code>spring-boot-starter-actuator</code>.</p>
+    <p>Guard4j replaces Spring Boot's error handling. Excluding it is recommended, but not required:</p>
+    <pre><code>@SpringBootApplication(exclude = ErrorMvcAutoConfiguration.class)</code></pre>
+    <p role="note">Keep Boot's error handling if you switch Guard4j's off with <code>guard4j.enabled</code> or
+      <code>guard4j.web.enabled</code>, otherwise only the servlet container's error page is left.</p>
+
+    <h2 id="example">Five-minute example</h2>
+    <p>An error is an enum constant. It implements the dimensions it needs:</p>
+    <pre><code>public enum OrderError implements WebError, Categorizable, Severable {
+
+    ORDER_NOT_FOUND(HttpStatus.NOT_FOUND,
+        "Order not found", Severity.INFO, Category.BUSINESS),
+
+    ORDER_ALREADY_SHIPPED(HttpStatus.CONFLICT,
+        "Order has already been shipped", Severity.WARN, Category.BUSINESS);
+
+    private final HttpStatus httpStatus;
+    private final String message;
+    private final Severity severity;
+    private final Category category;
+
+    OrderError(HttpStatus httpStatus, String message,
+               Severity severity, Category category) {
+        this.httpStatus = httpStatus;
+        this.message = message;
+        this.severity = severity;
+        this.category = category;
+    }
+
+    @Override public HttpStatus httpStatus() { return httpStatus; }
+    @Override public String message() { return message; }
+    @Override public Severity severity() { return severity; }
+    @Override public Category category() { return category; }
+}</code></pre>
+    <p>Throw it with the context the client needs, and what only operations need:</p>
+    <pre><code>throw new Guard4jException(OrderError.ORDER_NOT_FOUND)
+    .expose("orderId", orderId)
+    .log("warehouse", warehouseId);</code></pre>
+    <p>The client gets the error with what it can act on:</p>
+    <pre><code>{
+  "timestamp": 1757259045123,
   "status": 404,
   "error": {
-    "name": "RESOURCE_NOT_FOUND",
-    "code": "resource-not-found",
-    "message": "Resource not found",
+    "name": "ORDER_NOT_FOUND",
+    "code": "order-not-found",
+    "message": "Order not found",
     "category": "BUSINESS",
-    "httpStatus": 404,
-    "retryable": false,
-    "severity": "INFO"
+    "retryable": false
   },
-  "data": { "resource": "test-item", "id": "123" },
-  "fields": null
+  "data": { "orderId": "abc-123" },
+  "fields": []
 }</code></pre>
-    </section>
-
-    <section>
-      <h2>Events</h2>
-      <p>Business events are plain records, emitted through a class-specific emitter. One call writes a structured
-        log line and, with Micrometer, counts the event:</p>
-      <pre><code>public record PaymentProcessedEvent(
-        String paymentId, BigDecimal amount)
+    <p>A business event is a record, emitted through the emitter of its class:</p>
+    <pre><code>public record OrderPlaced(String orderId, BigDecimal total)
         implements ObservableEvent {}
 
-private static final Emitter events =
-        Guard4j.getEmitter(PaymentService.class);
+private static final Emitter events = Emitter.of(OrderService.class);
 
-events.info(new PaymentProcessedEvent(payment.id(), payment.amount()));</code></pre>
-    </section>
+events.info(new OrderPlaced(order.id(), order.total()));</code></pre>
+    <pre><code>INFO  c.e.OrderService -- Guard4j event: order-placed {orderId=abc-123, total=42.00}</code></pre>
+    <p>More on <a href="/errors">errors</a> and <a href="/events">events</a>.</p>
 
-    <section>
-      <h2>Principle</h2>
-      <p>Something is finished when nothing more can be left out. Every module, dependency, property and meter needs
-        a reason today, and every decision an application can rely on is written down as an
-        <a href="https://github.com/ferderer/guard4j/blob/main/docs/ADRs.md">architecture decision record</a>.</p>
-    </section>
-
-    <section>
-      <h2>Start</h2>
-      <p>The <a href="https://github.com/ferderer/guard4j#readme">README</a> shows how to add the starter and define
-        your errors. What reaches logs and metrics is described in
-        <a href="https://github.com/ferderer/guard4j/blob/main/guard4j-spring/OBSERVABILITY.md">Observability</a>.</p>
-    </section>
+    <h2 id="frameworks">Framework support</h2>
+    <table>
+      <thead>
+        <tr><th>Framework</th><th>Status</th><th>Artifact</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Spring Boot 4</td><td>available</td><td><code>guard4j-spring-boot-starter</code></td></tr>
+        <tr><td>Quarkus</td><td>planned</td><td></td></tr>
+        <tr><td>Micronaut</td><td>planned</td><td></td></tr>
+      </tbody>
+    </table>
   </main>
 
   <footer>
     <nav>
-      <span>© Vadim Ferderer · Apache License 2.0</span>
-      <a href="https://ferderer.de/impressum">Impressum</a>
-      <a href="https://ferderer.de/datenschutz">Datenschutz</a>
+      <span>Apache License 2.0</span>
+      <a href="https://github.com/ferderer/guard4j/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/ferderer/guard4j/blob/main/docs/ADRs.md">Decisions</a>
     </nav>
   </footer>
 </body>

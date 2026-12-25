@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Events — Guard4j</title>
+  <meta name="description" content="Business events as records: one call writes a structured log line and counts the event in Micrometer.">
+  <link rel="canonical" href="https://guard4j.dev/events">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://guard4j.dev/events">
+  <meta property="og:site_name" content="Guard4j">
+  <meta property="og:title" content="Events — Guard4j">
+  <meta property="og:description" content="Business events as records: one call writes a structured log line and counts the event in Micrometer.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header>
+    <nav>
+      <a href="/">guard4j</a>
+      <a href="/errors">Errors</a>
+      <a href="/events" aria-current="page">Events</a>
+      <a href="/observability">Observability</a>
+      <a href="/configuration">Configuration</a>
+      <a href="https://github.com/ferderer/guard4j">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <g4j-label>Guide</g4j-label>
+    <h1>Events</h1>
+    <p>A business event says what happened in your domain: an order was placed, a payment failed. Guard4j writes it
+      as a structured log line and counts it. The library emits no events of its own; a handled error is not an
+      event.</p>
+
+    <h2 id="defining">Defining an event</h2>
+    <p>An event is a record that implements <code>ObservableEvent</code>, one record per kind of event:</p>
+    <pre><code>public record OrderPlaced(String orderId, BigDecimal total)
+        implements ObservableEvent {}
+
+public record PaymentFailed(String orderId, String reason)
+        implements ObservableEvent {}</code></pre>
+    <p>The type of the event is derived from the class name: <code>OrderPlaced</code> → <code>order-placed</code>.</p>
+    <p role="note">The fields are written to the log as they are. Do not put secrets or personal data you must not
+      log into an event.</p>
+
+    <h2 id="emitting">Emitting</h2>
+    <p>Each class gets its emitter once. The method decides the level: <code>trace</code>, <code>debug</code>,
+      <code>info</code>, <code>warn</code> or <code>error</code>. The level belongs to the call, not to the event:</p>
+    <pre><code>public class OrderService {
+
+    private static final Emitter events = Emitter.of(OrderService.class);
+
+    public Order placeOrder(CreateOrderRequest request) {
+        Order order = createOrder(request);
+        events.info(new OrderPlaced(order.id(), order.total()));
+        return order;
+    }
+
+    public void paymentDeclined(Order order, String reason) {
+        events.warn(new PaymentFailed(order.id(), reason));
+    }
+
+    public void paymentProviderDown(Order order) {
+        events.error(new PaymentFailed(order.id(), "provider unavailable"));
+    }
+}</code></pre>
+
+    <h2 id="output">What comes out</h2>
+    <ul>
+      <li>A log line at the logger of <code>OrderService</code>:
+        <code>Guard4j event: order-placed {orderId=abc-123, total=42.00}</code>. The fields are also in the MDC as
+        <code>guard4j.event.data.&lt;field&gt;</code>, for JSON log encoders.</li>
+      <li>With a <code>MeterRegistry</code>, one count of <code>guard4j.events</code> with the tags
+        <code>event_type="order-placed"</code> and <code>level="info"</code>.</li>
+    </ul>
+    <p>Details under <a href="/observability">observability</a>.</p>
+
+    <h2 id="batches">Batches</h2>
+    <p>An event that stands for several things at once says by how much it increases the counter:</p>
+    <pre><code>record ItemsDiscarded(int items) implements ObservableEvent {
+    public int metric() { return items; }
+}</code></pre>
+    <p>The default is 1. A value of 0 or less records no meter. Amounts and durations are not counts: mark the record
+      component with <code>@Measured</code>.</p>
+
+    <h2 id="own-meters">Meters of an event's own</h2>
+    <p>Record components marked <code>@MetricTag</code> or <code>@Measured</code> give the event meters of its own,
+      for example a timer per section of a website:</p>
+    <pre><code>enum Section { BLOG, PROJECTS }
+
+record PageServed(@MetricTag Section section, @MetricTag boolean bot,
+                  @Measured Duration duration, String path) implements ObservableEvent {}</code></pre>
+    <p>The rules are under <a href="/observability#own-meters">observability</a>. Counts per entity, such as views per
+      article or revenue per customer, are analytics: keep them in the application's own store.</p>
+
+    <h2 id="processor">One processor</h2>
+    <p>The Spring Boot starter registers the processor that turns events into log lines and meters. One processor is
+      active per Guard4j class loader, and the last enabled application context to register wins. Closing an older
+      context has no effect. Closing the current one drops events until another context registers; it does not
+      bring back an earlier one.</p>
+  </main>
+
+  <footer>
+    <nav>
+      <span>Apache License 2.0</span>
+      <a href="https://github.com/ferderer/guard4j/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/ferderer/guard4j/blob/main/docs/ADRs.md">Decisions</a>
+    </nav>
+  </footer>
+</body>
+</html>

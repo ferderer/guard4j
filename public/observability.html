@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Observability — Guard4j</title>
+  <meta name="description" content="Meters, log lines and MDC keys of the Guard4j Spring Boot starter.">
+  <link rel="canonical" href="https://guard4j.dev/observability">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://guard4j.dev/observability">
+  <meta property="og:site_name" content="Guard4j">
+  <meta property="og:title" content="Observability — Guard4j">
+  <meta property="og:description" content="Meters, log lines and MDC keys of the Guard4j Spring Boot starter.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header>
+    <nav>
+      <a href="/">guard4j</a>
+      <a href="/errors">Errors</a>
+      <a href="/events">Events</a>
+      <a href="/observability" aria-current="page">Observability</a>
+      <a href="/configuration">Configuration</a>
+      <a href="https://github.com/ferderer/guard4j">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <g4j-label>Reference</g4j-label>
+    <h1>Observability</h1>
+    <p>Two paths, one for each kind of thing that happens:</p>
+    <ul>
+      <li><strong>A business event</strong> you emit becomes a structured log line and, with a
+        <code>MeterRegistry</code>, an event metric.</li>
+      <li><strong>A handled error</strong> becomes one log line and one count of <code>guard4j.http.errors</code>.
+        It is not an event.</li>
+    </ul>
+    <p>In a web application, the context of the request is in the MDC, so every log line of the request carries it.
+      The properties are listed under <a href="/configuration#observability">configuration</a>.</p>
+
+    <h2 id="dependencies">Dependencies</h2>
+    <p>Event logging needs only SLF4J. Metrics need a <code>MeterRegistry</code>, usually from Actuator
+      (<code>spring-boot-starter-actuator</code>); for Prometheus add <code>micrometer-registry-prometheus</code>.</p>
+
+    <h2 id="metrics">Metrics</h2>
+    <p>All meter names start with <code>guard4j</code>. Which service a series belongs to is a tag, set once for all
+      meters of the application:</p>
+    <pre><code>management.metrics.tags.application: ${spring.application.name}</code></pre>
+    <ul>
+      <li><code>guard4j.events</code>: counter of events, incremented by <code>metric()</code>; tags
+        <code>event_type</code>, <code>level</code>. An event with <code>metric() &lt;= 0</code> produces no meter.</li>
+      <li><code>guard4j.http.errors</code>: counter of errors handled by the exception handlers and the
+        <code>/error</code> controller; tags <code>error</code> (the error name), <code>status</code>,
+        <code>category</code> (<code>NONE</code> without category). Paths, user IDs and other free values are never
+        tags.</li>
+    </ul>
+    <p><code>level</code> values are lower case.</p>
+
+    <h3 id="own-meters">Meters of an event's own</h3>
+    <p>Record components marked <code>@MetricTag</code> or <code>@Measured</code> give the event meters of its own,
+      named after its event type. Unmarked components are logged only.</p>
+    <pre><code>enum Section { BLOG, PROJECTS }
+
+record PageServed(@MetricTag Section section, @MetricTag boolean bot,
+                  @Measured Duration duration, String path) implements ObservableEvent {}</code></pre>
+    <ul>
+      <li><code>@MetricTag</code>: an enum or a <code>boolean</code>/<code>Boolean</code>. Tag key in snake_case, value
+        in lower case, <code>null</code> as <code>none</code>. <code>level</code>, <code>le</code> and <code>quantile</code>
+        are reserved: an event with such a tag gets no meters of its own, with a warning that names the component.</li>
+      <li><code>@Measured</code>: a <code>Duration</code> becomes a timer, a number a distribution summary, named
+        <code>guard4j.event.&lt;event type&gt;.&lt;component&gt;</code>
+        (<code>guard4j.event.page.served.duration</code>). Values must be non-negative and finite, durations at most
+        about 292 years (Micrometer's long nanoseconds); others are not recorded, with a warning.</li>
+      <li>Tags of every own meter: the <code>@MetricTag</code> components plus <code>level</code>.</li>
+      <li>An event with tags but no measurement gets a counter <code>guard4j.event.&lt;event type&gt;</code>
+        (incremented by <code>metric()</code>).</li>
+      <li>The type is derived only from the event class (<code>PageServed</code> → <code>page-served</code>). Use a
+        separate record per type.</li>
+      <li>Two event classes with the same name share a meter name, and Prometheus needs the same tags for every series
+        of it. If the tags differ, the class recorded second gets no meters of its own, with a warning that names
+        both.</li>
+      <li>The event still counts in <code>guard4j.events</code>; <code>metric() &lt;= 0</code> produces no meter at
+        all.</li>
+    </ul>
+    <p>Buckets and percentiles come from Spring Boot, by meter name:</p>
+    <pre><code>management.metrics.distribution.slo.guard4j.event.page.served.duration: 10ms, 50ms, 250ms</code></pre>
+    <p>Apart from that, Guard4j does not check what the registry makes of a name: a test that scrapes
+      <code>/actuator/prometheus</code> with the real configuration does.</p>
+
+    <h3 id="switch-off">Switching meters off</h3>
+    <p>Spring Boot switches all meters under <code>guard4j</code> off, also those that a bean of your own records
+      there:</p>
+    <pre><code>management.metrics.enable.guard4j: false</code></pre>
+    <p>A bean of your own for <code>EventMetrics</code> or <code>ErrorMetrics</code> is still called, with or without a
+      <code>MeterRegistry</code>.</p>
+
+    <h3 id="prometheus">Prometheus queries</h3>
+    <pre><code>sum by (event_type) (guard4j_events_total{application="user-service"})
+sum by (error) (rate(guard4j_http_errors_total[5m]))
+sum(rate(guard4j_events_total{level=~"warn|error"}[5m]))</code></pre>
+
+    <h2 id="logging">Logging</h2>
+    <p>An event is logged to the logger of the emitting class, at the emitter's level, with the fields of the event
+      record:</p>
+    <pre><code>2026-11-25 18:42:31.502 [main] INFO  c.e.PaymentService -- Guard4j event: payment-processed {paymentId=P-1, amount=12.50}</code></pre>
+    <p>Events that are not records are logged with their type only. A <code>Duration</code> field is logged in
+      milliseconds with its unit, at most three decimals: <code>duration=71.993ms</code>, not
+      <code>PT0.0719925S</code>. The MDC carries the same value. If the logger's level is disabled, nothing is
+      collected.</p>
+    <p>A handled error is one line of <code>dev.guard4j.spring.internal.error.LevelCategoryErrorLogger</code>, at the error's
+      severity:</p>
+    <pre><code>404 ENDPOINT_NOT_FOUND — GET /orders/7 (NoResourceFoundException)</code></pre>
+    <p>Status, error name, method, path and the type of the exception, for a <code>Guard4jException</code> that of its
+      cause. The message of the exception is added only
+      for <code>SYSTEM</code>, <code>INTERNAL</code> and <code>EXTERNAL</code> errors at <code>WARN</code>, with the
+      stack trace from <code>ERROR</code> on (then also for errors without a category); messages of other errors can
+      repeat what the client sent. What a <code>Guard4jException</code> exposes and its log context follow as
+      <code>key=value</code>, at every level, with line breaks escaped. The context comes from the MDC.</p>
+    <pre><code>404 RESOURCE_NOT_FOUND — GET /orders/7 id=7 claim=groups</code></pre>
+    <p role="note">Event fields are written to logs as they are: do not put secrets or personal data you must not log
+      into an event.</p>
+
+    <h3 id="mdc">MDC</h3>
+    <p>Guard4j sets these keys. A key that already has a value is left as it is, and only what Guard4j added is
+      removed again.</p>
+    <p><strong>For a whole request</strong> (<code>guard4j.observability.context.enabled</code>):</p>
+    <table>
+      <thead>
+        <tr><th>Key</th><th>Value</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>traceId</code></td><td>only if the MDC has none: with Micrometer Tracing, <code>traceId</code> and
+          <code>spanId</code> come from tracing. Otherwise the headers <code>traceId</code>, <code>trace_id</code>,
+          <code>X-Trace-Id</code>, <code>traceid</code>, then the W3C <code>traceparent</code> header</td></tr>
+        <tr><td><code>userId</code></td><td>the <code>UserIdSource</code> bean (Spring Security's principal name by
+          default), then MDC keys <code>userId</code>, <code>user_id</code>, <code>username</code>. Never a request
+          header: the client could claim to be anyone</td></tr>
+        <tr><td><code>correlationId</code></td><td>MDC, then headers such as <code>X-Correlation-ID</code> and
+          <code>X-Request-ID</code> (set by the client)</td></tr>
+        <tr><td>your custom fields</td><td>the configured source</td></tr>
+      </tbody>
+    </table>
+    <p>Two filters do this: one early, so that security filters already log with the context, and one after them,
+      which adds only <code>userId</code>, when the user is known. An error raised inside the security filter chain
+      gets the user too. Outside a request, the context is added to event log lines only.</p>
+    <p>Behind the second filter, event lines take the context from the MDC and do not read it again. Apart from
+      <code>userId</code>, a value that only a security filter or later code makes known, such as a tenant taken from
+      a token, is therefore missing there, as is a user who logs in within the controller. Put such a value into the
+      MDC where it becomes known.</p>
+    <p>Behind a gateway that sets a trusted user header, add it yourself:</p>
+    <pre><code>guard4j.observability.context.custom-fields:
+  - name: userId
+    source: header
+    key: X-User-ID</code></pre>
+    <p><strong>For the log call of an event</strong>:</p>
+    <ul>
+      <li><code>guard4j.event.type</code>: the event type</li>
+      <li><code>guard4j.event.data.&lt;field&gt;</code>: each field of a record event, for JSON log encoders</li>
+    </ul>
+    <p>JSON encoders such as Spring Boot's <code>logging.structured.format.console=ecs</code> write all MDC keys. A
+      text pattern names them:</p>
+    <pre><code>logging.pattern.level=%5p [%X{correlationId:-} %X{userId:-}]</code></pre>
+
+    <h2 id="replacing">Replacing parts</h2>
+    <p>Register a bean to replace a default: <code>UserIdSource</code>, <code>ContextExtractor</code>,
+      <code>EventMetrics</code>, or the whole <code>ObservabilityProcessor</code>.</p>
+    <pre><code>@Bean
+ObservabilityProcessor observabilityProcessor() {
+    return (event, severity, loggerName) -&gt; audit.write(event, severity);
+}</code></pre>
+  </main>
+
+  <footer>
+    <nav>
+      <span>Apache License 2.0</span>
+      <a href="https://github.com/ferderer/guard4j/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/ferderer/guard4j/blob/main/docs/ADRs.md">Decisions</a>
+    </nav>
+  </footer>
+</body>
+</html>
